@@ -1,2 +1,8 @@
 # Ports
-ports
+
+Game ports to the browser.
+
+## Playable builds
+
+Folder | What it is
+[`GMod-Port/`](GMod-Port/README.md) | Gamer's Mod sandbox ported to WebGL. Serve the folder over HTTP(S) and open `index.html`; works offline, with resolution capped and adaptive render scale for Chromebooks.
