@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<!-- Single file for the Half-Life: Day One web port (X-NOBER/Ports).
+     Paste it into any editor and open it: every file it needs (page, CSS,
+     engine and game data) is fetched from jsDelivr, so it runs anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Half-Life: Day One</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #080808;
+    color: #d8ded3;
+    font-family: Tahoma, Verdana, sans-serif;
+    overflow: hidden;
+  }
+  #app { position: absolute; inset: 0; z-index: 1; }
+  canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; outline: none; }
+  #status { position: absolute; inset: auto 0 1.5rem 0; z-index: 2; text-align: center; color: #b0b8ab; padding: 0 1rem; }
+  #status:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p id="status"></p>
+<script>
+(() => {
+  // The game this file is for. Update the commit to pin a version.
+  const GAME = 'half-life-day-one';
+  const BASE = 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@main/' + GAME + '/';
+  // jsDelivr refuses files over 20 MB (the deathmatch halflife.wad) and,
+  // now and then, the whole package for being over its 50 MB limit.
+  const RAW = 'https://raw.githubusercontent.com/X-NOBER/Ports/main/' + GAME + '/';
+
+  const status = document.getElementById('status');
+  const realFetch = window.fetch.bind(window);
+
+  // HTML editors run the page from about:blank or about:srcdoc, which have
+  // no path to resolve a relative URL against. The app builds its URLs with
+  // `new URL(path, window.location.href)` before it fetches anything, so
+  // give that call a base to work with.
+  const PLACE = 'https://single-file.invalid/';
+  const RealURL = window.URL;
+  function SafeURL(input, base) {
+    try {
+      return base === undefined ? new RealURL(input) : new RealURL(input, base);
+    } catch (error) {
+      if (base === undefined) throw error;
+      return new RealURL(input, PLACE);
+    }
+  }
+  SafeURL.prototype = RealURL.prototype;
+  Object.setPrototypeOf(SafeURL, RealURL);
+  window.URL = SafeURL;
+
+  // One game file, by its path in the game folder: jsDelivr first, GitHub next.
+  async function fetchRepo(rel, init) {
+    let last = null;
+    for (const base of [BASE, RAW]) {
+      try {
+        const res = await realFetch(base + rel, init);
+        if (res.ok) return res;
+        last = res;
+      } catch (error) {
+        last = error;
+      }
+    }
+    if (last instanceof Response) return last;
+    throw last || new Error('Could not fetch ' + rel);
+  }
+
+  // The app fetches the game data relative to the page it is on. This page
+  // is not in the game's folder, so send those requests to jsDelivr too.
+  window.fetch = function (input, init) {
+    let url = typeof input === 'string' ? input
+      : input instanceof URL ? input.href
+      : input && typeof input.url === 'string' ? input.url : String(input);
+
+    if (!url.startsWith(BASE) && !url.startsWith(RAW)
+        && !url.startsWith('data:')) {
+      let pathname = '';
+      try { pathname = new URL(url, location.href).pathname; } catch (e) {}
+      const marker = '/games/' + GAME + '/';
+      const at = pathname.lastIndexOf(marker);
+      if (at !== -1) {
+        // .../games/<game>/valve/... -> <port>/<game>/games/<game>/valve/...
+        return fetchRepo(pathname.slice(at + 1), init);
+      }
+    }
+    return realFetch(input, init);
+  };
+
+  (async () => {
+    window.__AUTO_GAME__ = 'games/' + GAME + '/';
+    try {
+      // The game's own page tells this file which script and stylesheet
+      // its build names, so nothing hashed has to be written down here.
+      const page = await fetchRepo('index.html').then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      });
+
+      const title = page.match(/<title>([^<]*)<\/title>/);
+      if (title) document.title = title[1];
+
+      const script = page.match(/<script[^>]*type="module"[^>]*src="([^"]+)"/);
+      const style = page.match(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/);
+      if (!script) throw new Error('the game page names no script');
+
+      if (style) {
+        const css = await fetchRepo(style[1].replace(/^\.\//, ''))
+          .then((res) => res.text());
+        const element = document.createElement('style');
+        element.textContent = css;
+        document.head.appendChild(element);
+      }
+
+      const module = document.createElement('script');
+      module.type = 'module';
+      module.src = new URL(script[1], BASE).href;
+      module.onerror = () => {
+        status.textContent =
+          'Could not fetch the game from jsDelivr. Check the connection and reload.';
+      };
+      document.body.appendChild(module);
+    } catch (error) {
+      status.textContent =
+        'Could not fetch the game from jsDelivr: ' + error.message;
+    }
+  })();
+})();
+</script>
+</body>
+</html>
