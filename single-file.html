@@ -70,6 +70,26 @@
   const realFetch = window.fetch.bind(window);
   let game = null;
 
+  // HTML editors run the page from about:blank or about:srcdoc, which have
+  // no path to resolve a relative URL against. The app builds its URLs with
+  // `new URL(path, window.location.href)` before it fetches anything, so
+  // give that call a base to work with.
+  const PLACE = 'https://single-file.invalid/';
+  const RealURL = window.URL;
+  function SafeURL(input, base) {
+    try {
+      return base === undefined
+        ? new RealURL(input)
+        : new RealURL(input, base);
+    } catch (error) {
+      if (base === undefined) throw error;
+      return new RealURL(input, PLACE);
+    }
+  }
+  SafeURL.prototype = RealURL.prototype;
+  Object.setPrototypeOf(SafeURL, RealURL);
+  window.URL = SafeURL;
+
   // One file, by its path in the repository: jsDelivr first, GitHub next.
   async function fetchRepo(rel, init) {
     let last = null;
@@ -111,7 +131,7 @@
     if (!GAMES.includes(slug)) return;
     game = slug;
     picker.hidden = true;
-    location.hash = slug;
+    try { location.hash = slug; } catch (error) {}
     window.__AUTO_GAME__ = 'games/' + slug + '/';
 
     try {
@@ -158,7 +178,8 @@
   }
 
   // Leaving the game reloads the page; the hash starts the same game again.
-  const fromHash = decodeURIComponent(location.hash.slice(1));
+  let fromHash = '';
+  try { fromHash = decodeURIComponent(location.hash.slice(1)); } catch (error) {}
   if (GAMES.includes(fromHash)) start(fromHash);
 })();
 </script>
