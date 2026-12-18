@@ -29,10 +29,19 @@
 (() => {
   // The game this file is for. Update the commit to pin a version.
   const GAME = 'half-life-deathmatch';
-  const BASE = 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@main/' + GAME + '/';
-  // jsDelivr refuses files over 20 MB (the deathmatch halflife.wad) and,
-  // now and then, the whole package for being over its 50 MB limit.
-  const RAW = 'https://raw.githubusercontent.com/X-NOBER/Ports/main/' + GAME + '/';
+  // Every file comes from jsDelivr; its four addresses serve the same files,
+  // so one that refuses a request (its package-size limit) is tried next.
+  const MIRRORS = [
+    'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@main/',
+    'https://fastly.jsdelivr.net/gh/X-NOBER/Ports@main/',
+    'https://gcore.jsdelivr.net/gh/X-NOBER/Ports@main/',
+    'https://testingcf.jsdelivr.net/gh/X-NOBER/Ports@main/',
+  ].map((host) => host + GAME + '/');
+  // Files over jsDelivr's 20 MB file limit are split into parts in the
+  // repository and put back together here when the game asks for them.
+  const PARTS = {
+    'games/half-life-deathmatch/valve/halflife.wad': 4,
+  };
 
   const status = document.getElementById('status');
   const realFetch = window.fetch.bind(window);
@@ -55,20 +64,57 @@
   Object.setPrototypeOf(SafeURL, RealURL);
   window.URL = SafeURL;
 
-  // One game file, by its path in the game folder: jsDelivr first, GitHub next.
-  async function fetchRepo(rel, init) {
+  // One file, by its path in the game folder: the first jsDelivr address
+  // that has it wins.
+  async function fetchFrom(rel, init) {
     let last = null;
-    for (const base of [BASE, RAW]) {
+    for (const base of MIRRORS) {
       try {
         const res = await realFetch(base + rel, init);
-        if (res.ok) return res;
+        if (res.ok) return { res, base };
         last = res;
       } catch (error) {
         last = error;
       }
     }
-    if (last instanceof Response) return last;
+    if (last instanceof Response) return { res: last, base: MIRRORS[0] };
     throw last || new Error('Could not fetch ' + rel);
+  }
+
+  async function fetchRepo(rel, init) {
+    return (await fetchFrom(rel, init)).res;
+  }
+
+  // A split file: fetch each part from jsDelivr, in order, as one response.
+  async function fetchJoined(rel, count) {
+    const pieces = [];
+    let size = 0;
+    for (let i = 1; i <= count; i++) {
+      const res = await fetchRepo(rel + '.part' + i);
+      if (!res.ok) throw new Error('part ' + i + ': HTTP ' + res.status);
+      const piece = new Uint8Array(await res.arrayBuffer());
+      pieces.push(piece);
+      size += piece.length;
+    }
+    const whole = new Uint8Array(size);
+    let at = 0;
+    for (const piece of pieces) {
+      whole.set(piece, at);
+      at += piece.length;
+    }
+    return new Response(whole, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(size),
+      },
+    });
+  }
+
+  function gameFile(rel, init) {
+    return Object.prototype.hasOwnProperty.call(PARTS, rel)
+      ? fetchJoined(rel, PARTS[rel])
+      : fetchRepo(rel, init);
   }
 
   // The app fetches the game data relative to the page it is on. This page
@@ -78,15 +124,14 @@
       : input instanceof URL ? input.href
       : input && typeof input.url === 'string' ? input.url : String(input);
 
-    if (!url.startsWith(BASE) && !url.startsWith(RAW)
-        && !url.startsWith('data:')) {
+    if (!url.startsWith('data:') && !MIRRORS.some((base) => url.startsWith(base))) {
       let pathname = '';
       try { pathname = new URL(url, location.href).pathname; } catch (e) {}
       const marker = '/games/' + GAME + '/';
       const at = pathname.lastIndexOf(marker);
       if (at !== -1) {
-        // .../games/<game>/valve/... -> <port>/<game>/games/<game>/valve/...
-        return fetchRepo(pathname.slice(at + 1), init);
+        // .../games/<game>/valve/... -> <mirror>/<game>/games/<game>/valve/...
+        return gameFile(pathname.slice(at + 1), init);
       }
     }
     return realFetch(input, init);
@@ -97,10 +142,9 @@
     try {
       // The game's own page tells this file which script and stylesheet
       // its build names, so nothing hashed has to be written down here.
-      const page = await fetchRepo('index.html').then((res) => {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.text();
-      });
+      const { res: pageRes, base } = await fetchFrom('index.html');
+      if (!pageRes.ok) throw new Error('HTTP ' + pageRes.status);
+      const page = await pageRes.text();
 
       const title = page.match(/<title>([^<]*)<\/title>/);
       if (title) document.title = title[1];
@@ -119,7 +163,7 @@
 
       const module = document.createElement('script');
       module.type = 'module';
-      module.src = new URL(script[1], BASE).href;
+      module.src = new URL(script[1], base).href;
       module.onerror = () => {
         status.textContent =
           'Could not fetch the game from jsDelivr. Check the connection and reload.';

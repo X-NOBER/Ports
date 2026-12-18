@@ -16,6 +16,7 @@ Standard library only.
 import argparse
 import os
 import posixpath
+import shutil
 import socket
 import sys
 import urllib.parse
@@ -135,6 +136,26 @@ class GameHandler(SimpleHTTPRequestHandler):
             return not os.path.isfile(os.path.join(HERE, 'index.html'))
         return False
 
+    def _split_parts(self, path):
+        """A file split into .part1, .part2, ... beside it, in order."""
+        target = self.translate_path(path)
+        if os.path.isfile(target):
+            return None
+        parts = []
+        while os.path.isfile('%s.part%d' % (target, len(parts) + 1)):
+            parts.append('%s.part%d' % (target, len(parts) + 1))
+        return parts or None
+
+    def _send_split_head(self, path, parts):
+        ext = posixpath.splitext(path)[1].lower()
+        size = sum(os.path.getsize(part) for part in parts)
+        self.send_response(200)
+        self.send_header(
+            'Content-Type', EXTRA_TYPES.get(ext, 'application/octet-stream')
+        )
+        self.send_header('Content-Length', str(size))
+        self.end_headers()
+
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
         if self._is_hub(path):
@@ -144,6 +165,15 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        # A file over 20 MB is split into parts in the repository; put it
+        # back together as the game asks for it.
+        parts = self._split_parts(path)
+        if parts:
+            self._send_split_head(path, parts)
+            for part in parts:
+                with open(part, 'rb') as source:
+                    shutil.copyfileobj(source, self.wfile)
             return
         super().do_GET()
 
@@ -155,6 +185,10 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_header('Content-Type', 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
+            return
+        parts = self._split_parts(path)
+        if parts:
+            self._send_split_head(path, parts)
             return
         super().do_HEAD()
 
