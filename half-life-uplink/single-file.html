@@ -30,7 +30,7 @@
   // The game this file is for. Update the commit to pin a version.
   const GAME = 'half-life-uplink';
   // Every file comes from jsDelivr; its four addresses serve the same files,
-  // so one that refuses a request (its package-size limit) is tried next.
+  // so one that refuses a request is tried next.
   const MIRRORS = [
     'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
     'https://fastly.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
@@ -43,6 +43,7 @@
 
   const status = document.getElementById('status');
   const realFetch = window.fetch.bind(window);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // HTML editors run the page from about:blank or about:srcdoc, which have
   // no path to resolve a relative URL against. The app builds its URLs with
@@ -64,16 +65,29 @@
 
   // One file, by its path in the game folder: the first jsDelivr address
   // that has it wins.
+  //
+  // jsDelivr's edges answer 403 ("package size exceeded the configured
+  // limit") for a file they have not stored yet, and then serve it a
+  // moment later. So a refusal is tried again, bypassing the browser's
+  // copy of that refusal, a few times with a short wait.
   async function fetchFrom(rel, init) {
     let last = null;
-    for (const base of MIRRORS) {
-      try {
-        const res = await realFetch(base + rel, init);
-        if (res.ok) return { res, base };
-        last = res;
-      } catch (error) {
-        last = error;
+    for (let round = 0; round < 12; round++) {
+      for (const base of MIRRORS) {
+        const options = round === 0 ? init : { ...(init || {}), cache: 'no-store' };
+        try {
+          const res = await realFetch(base + rel, options);
+          if (res.ok) return { res, base };
+          last = res;
+          // Only 403 (jsDelivr refusing) and gateway errors are worth it.
+          if (res.status < 500 && res.status !== 403) {
+            return { res, base };
+          }
+        } catch (error) {
+          last = error;
+        }
       }
+      await sleep(Math.min(250 * (round + 1), 2000));
     }
     if (last instanceof Response) return { res: last, base: MIRRORS[0] };
     throw last || new Error('Could not fetch ' + rel);
@@ -122,7 +136,12 @@
       : input instanceof URL ? input.href
       : input && typeof input.url === 'string' ? input.url : String(input);
 
-    if (!url.startsWith('data:') && !MIRRORS.some((base) => url.startsWith(base))) {
+    if (!url.startsWith('data:')) {
+      // The engine's own files (wasm, pk3) are asked for at a mirror too.
+      const mirror = MIRRORS.find((base) => url.startsWith(base));
+      if (mirror) {
+        return fetchRepo(url.slice(mirror.length), init);
+      }
       let pathname = '';
       try { pathname = new URL(url, location.href).pathname; } catch (e) {}
       const marker = '/games/' + GAME + '/';
