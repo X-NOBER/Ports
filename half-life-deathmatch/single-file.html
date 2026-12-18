@@ -32,10 +32,10 @@
   // Every file comes from jsDelivr; its four addresses serve the same files,
   // so one that refuses a request (its package-size limit) is tried next.
   const MIRRORS = [
-    'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@main/',
-    'https://fastly.jsdelivr.net/gh/X-NOBER/Ports@main/',
-    'https://gcore.jsdelivr.net/gh/X-NOBER/Ports@main/',
-    'https://testingcf.jsdelivr.net/gh/X-NOBER/Ports@main/',
+    'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+    'https://fastly.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+    'https://gcore.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+    'https://testingcf.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
   ].map((host) => host + GAME + '/');
   // Files over jsDelivr's 20 MB file limit are split into parts in the
   // repository and put back together here when the game asks for them.
