@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Single-file version of index.html (HTML, CSS and JS in one file).
-     Keep it in the GMod-Port folder: it loads Build/, StreamingAssets/ and Images/ from there. -->
+     Every file it loads is fetched from jsDelivr (X-NOBER/Ports at commit 8fcf108), so it can be pasted anywhere. -->
 <html lang="en-us">
 <head>
 <meta charset="utf-8"/>
@@ -52,7 +52,7 @@ canvas {
     display: flex;
     justify-content: center;
     align-items: center;
-    background: #0b0b0d url('Images/splash.jpg?v=1') center / cover no-repeat;
+    background: #0b0b0d url('https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/Images/splash.jpg') center / cover no-repeat;
 }
 
 #loading-cover::before {
@@ -145,7 +145,7 @@ window.fetch = async function (url, options) {
   if (urlStr.endsWith('1.4.wasm.br')) {
     try {
       const parts = await Promise.all([1, 2, 3, 4].map(n =>
-        originalFetch('./Build/1.4.wasm.br.part' + n).then(r => r.arrayBuffer())));
+        originalFetch('https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/Build/1.4.wasm.br.part' + n).then(r => r.arrayBuffer())));
       const merged = new Uint8Array(parts.reduce((a, p) => a + p.byteLength, 0));
       let offset = 0;
       for (const p of parts) { merged.set(new Uint8Array(p), offset); offset += p.byteLength; }
@@ -174,7 +174,7 @@ window.open = () => null;
 
 <script>
 // ---------- The settings the original game gets from Yandex ("flags") ----------
-const REMOTE_BASE = new URL("StreamingAssets/aa/WebGL", location.href).href;
+const REMOTE_BASE = "https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/StreamingAssets/aa/WebGL";
 const FLAGS = {
   "MOBILE_TOUCH_PANEL_Y_AXIS_MULTIPLIER": "0.5",
   "GAMEPLAY_ADV_INTERVAL": "240",
@@ -282,10 +282,10 @@ let renderScale = baseRenderScale;
 let unityInstanceRef = null;
 
 const config = {
-  dataUrl: 'Build/1.4.data.br',
-  frameworkUrl: 'Build/1.4.framework.js.br',
-  codeUrl: 'Build/1.4.wasm.br',
-  streamingAssetsUrl: 'StreamingAssets',
+  dataUrl: 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/Build/1.4.data.br',
+  frameworkUrl: 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/Build/1.4.framework.js.br',
+  codeUrl: 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/Build/1.4.wasm.br',
+  streamingAssetsUrl: 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/StreamingAssets',
   companyName: 'DefaultCompany',
   productName: 'sandbox',
   productVersion: '0.1.0',
@@ -435,9 +435,17 @@ Element.prototype.requestPointerLock = async function (...args) {
 loadingCover.style.display = '';
 
 const loader = document.createElement('script');
-loader.src = 'Build/1.4.loader.js';
+loader.src = 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@8fcf108/GMod-Port/Build/1.4.loader.js';
 loader.onload = async () => {
   await seedOptions();
+  // jsDelivr sends .js.br with a binary content type and nosniff, which stops a
+  // <script> tag from running it. Fetch the framework here and hand Unity a blob.
+  try {
+    const framework = await fetch(config.frameworkUrl).then(r => r.arrayBuffer());
+    config.frameworkUrl = URL.createObjectURL(new Blob([framework], { type: 'application/javascript' }));
+  } catch (e) {
+    console.error(e);
+  }
   fakeYandexInit();
   createUnityInstance(canvas, config, (progress) => {
     spinner.style.display = 'none';
