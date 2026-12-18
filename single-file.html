@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<!-- Single file for all the Half-Life web ports in X-NOBER/Ports.
+     Paste it into any editor and open it: every file it needs (page, CSS,
+     engine and game data) is fetched from jsDelivr, so it runs anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Half-Life</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #080808;
+    color: #d8ded3;
+    font-family: Tahoma, Verdana, sans-serif;
+    overflow: hidden;
+  }
+  #picker {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+  }
+  #picker[hidden] { display: none; }
+  h1 { color: #f0b43f; font-size: 2rem; font-weight: normal; }
+  .games { display: flex; flex-direction: column; gap: 1rem; }
+  button {
+    color: #f0b43f;
+    background: #212121;
+    border: 1px solid #323232;
+    border-bottom-color: #080808;
+    padding: 0.85rem 2.5rem;
+    font: inherit;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+  button:hover, button:focus-visible { color: #e3e41f; background: #181818; }
+  #status { color: #b0b8ab; max-width: 36rem; text-align: center; }
+  #app { position: absolute; inset: 0; z-index: 1; }
+  canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; outline: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="picker">
+  <h1>Half-Life</h1>
+  <div class="games">
+    <button data-game="half-life-deathmatch">Half-Life Deathmatch</button>
+    <button data-game="half-life-uplink">Half-Life: Uplink</button>
+    <button data-game="half-life-day-one">Half-Life: Day One</button>
+  </div>
+  <p id="status"></p>
+</div>
+<script>
+(() => {
+  // Where every file comes from. Update the commit to pin a version.
+  const BASE = 'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@main/';
+  // jsDelivr refuses files over 20 MB (the deathmatch halflife.wad) and,
+  // now and then, the whole package for being over its 50 MB limit.
+  const RAW = 'https://raw.githubusercontent.com/X-NOBER/Ports/main/';
+  const GAMES = ['half-life-deathmatch', 'half-life-uplink', 'half-life-day-one'];
+
+  const picker = document.getElementById('picker');
+  const status = document.getElementById('status');
+  const realFetch = window.fetch.bind(window);
+  let game = null;
+
+  // One file, by its path in the repository: jsDelivr first, GitHub next.
+  async function fetchRepo(rel, init) {
+    let last = null;
+    for (const base of [BASE, RAW]) {
+      try {
+        const res = await realFetch(base + rel, init);
+        if (res.ok) return res;
+        last = res;
+      } catch (error) {
+        last = error;
+      }
+    }
+    if (last instanceof Response) return last;
+    throw last || new Error('Could not fetch ' + rel);
+  }
+
+  // The app fetches the game data relative to the page it is on. This page
+  // is not in the game's folder, so send those requests to jsDelivr too.
+  window.fetch = function (input, init) {
+    let url = typeof input === 'string' ? input
+      : input instanceof URL ? input.href
+      : input && typeof input.url === 'string' ? input.url : String(input);
+
+    if (game && !url.startsWith(BASE) && !url.startsWith(RAW)
+        && !url.startsWith('data:')) {
+      let pathname = '';
+      try { pathname = new URL(url, location.href).pathname; } catch (e) {}
+      const marker = '/games/' + game + '/';
+      const at = pathname.lastIndexOf(marker);
+      if (at !== -1) {
+        // /games/<game>/valve/... -> <port>/<game>/games/<game>/valve/...
+        return fetchRepo(game + pathname.slice(at), init);
+      }
+    }
+    return realFetch(input, init);
+  };
+
+  async function start(slug) {
+    if (!GAMES.includes(slug)) return;
+    game = slug;
+    picker.hidden = true;
+    location.hash = slug;
+    window.__AUTO_GAME__ = 'games/' + slug + '/';
+
+    try {
+      // The game's own page tells this file which script and stylesheet
+      // its build names, so nothing hashed has to be written down here.
+      const page = await fetchRepo(slug + '/index.html').then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      });
+
+      const title = page.match(/<title>([^<]*)<\/title>/);
+      if (title) document.title = title[1];
+
+      const script = page.match(/<script[^>]*type="module"[^>]*src="([^"]+)"/);
+      const style = page.match(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/);
+      if (!script) throw new Error('the game page names no script');
+
+      if (style) {
+        const css = await fetchRepo(slug + '/' + style[1].replace(/^\.\//, ''))
+          .then((res) => res.text());
+        const element = document.createElement('style');
+        element.textContent = css;
+        document.head.appendChild(element);
+      }
+
+      const module = document.createElement('script');
+      module.type = 'module';
+      module.src = new URL(script[1], BASE + slug + '/').href;
+      module.onerror = () => {
+        status.textContent =
+          'Could not fetch the game from jsDelivr. Check the connection and reload.';
+      };
+      document.body.appendChild(module);
+    } catch (error) {
+      game = null;
+      picker.hidden = false;
+      status.textContent =
+        'Could not fetch the game from jsDelivr: ' + error.message;
+    }
+  }
+
+  for (const button of document.querySelectorAll('button[data-game]')) {
+    button.addEventListener('click', () => start(button.dataset.game));
+  }
+
+  // Leaving the game reloads the page; the hash starts the same game again.
+  const fromHash = decodeURIComponent(location.hash.slice(1));
+  if (GAMES.includes(fromHash)) start(fromHash);
+})();
+</script>
+</body>
+</html>
