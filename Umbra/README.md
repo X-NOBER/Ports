@@ -8,6 +8,11 @@ from the pointer, and wakes spread out and fade.
 Open `index.html` — it is one self-contained page: the simulation, the renderer and
 the two fonts are inlined, so it needs no server and no network.
 
+Open `wallpaper.html` for the bare sea as a wallpaper: every species and the
+school of small fish at 1.15× size, with no heading, buttons, controls or hint.
+It is a small page that pulls its script, style and fonts from the `wallpaper/`
+folder beside it.
+
 ## Controls
 
 - Move the pointer to part the school of fish; click to send up a splash.
