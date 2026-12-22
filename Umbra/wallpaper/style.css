@@ -218,7 +218,9 @@
     text-transform: uppercase; color: var(--ink-dim);
   }
 
-  /* all.html is the bare sea: no title, controls or hint, just the ASCII. */
+  /* The wallpaper page: no title, controls or hint, just the ASCII. */
+  /* wallpaper.html is transparent: no page fill and no grid lines behind the sea. */
+  html[data-blocks] { --bg: transparent; }
   html[data-bare] .brand,
   html[data-bare] .toolbar,
   html[data-bare] .panel,

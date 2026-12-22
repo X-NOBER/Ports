@@ -212,7 +212,9 @@
     text-transform: uppercase; color: var(--ink-dim);
   }
 
-  /* all.html is the bare sea: no title, controls or hint, just the ASCII. */
+  /* The wallpaper page: no title, controls or hint, just the ASCII. */
+  /* wallpaper.html is transparent: no page fill and no grid lines behind the sea. */
+  html[data-blocks] { --bg: transparent; }
   html[data-bare] .brand,
   html[data-bare] .toolbar,
   html[data-bare] .panel,
@@ -1350,6 +1352,28 @@
         spine = new Float32Array(SHARK_NODES * 2);
         arc = new Float32Array(SHARK_NODES);
         arcTotal = 1;
+        // Spine segments precomputed for sampling, so the hot loop takes no square roots.
+        segAx = new Float32Array(SHARK_NODES - 1);
+        segAy = new Float32Array(SHARK_NODES - 1);
+        segSx = new Float32Array(SHARK_NODES - 1);
+        segSy = new Float32Array(SHARK_NODES - 1);
+        segLen = new Float32Array(SHARK_NODES - 1);
+        segInv2 = new Float32Array(SHARK_NODES - 1);
+        segNx = new Float32Array(SHARK_NODES - 1);
+        segNy = new Float32Array(SHARK_NODES - 1);
+        /** Cells near an animal this frame (body discs and fins), stamped per shark. */
+        candStamp = new Uint32Array(0);
+        candFrame = 0;
+        tmpPt = { x: 0, y: 0 };
+        /** Cells written this frame in blocks mode, so drawing skips the empty sea. */
+        drawn = new Int32Array(0);
+        drawnCount = 0;
+        cellStamp = new Uint32Array(0);
+        cellFrame = 0;
+        /** Cached body colour strings by integer level. */
+        bodyStyles = [];
+        /** Blocks mode: one filled path per colour instead of a rect per cell. */
+        blockPaths = /* @__PURE__ */ new Map();
         shape = SHAPES.classic;
         sharkId = 0;
         finTipLeft = 0;
@@ -1389,6 +1413,7 @@
             const a = DOT_BASE_ALPHA[c] * (l + 1) / ALPHA_LEVELS;
             this.dotStyles.push(`rgba(${fish.join(",")},${a.toFixed(3)})`);
           }
+          this.bodyStyles = Array.from({ length: 256 }, (_, level) => this.bodyColor(level));
           this.paintBackground();
         }
         bodyColor(level) {
@@ -1399,9 +1424,16 @@
           this.width = width;
           this.height = height;
           this.dpr = dpr;
-          [this.cw, this.ch] = cellSize(this.gridScale, this.glyphMode === "hanzi");
-          this.cols = Math.ceil(width / this.cw);
-          this.rows = Math.ceil(height / this.ch);
+          if (this.glyphMode === "blocks") {
+            this.cols = 280;
+            this.rows = 280;
+            this.cw = width / this.cols;
+            this.ch = height / this.rows;
+          } else {
+            [this.cw, this.ch] = cellSize(this.gridScale, this.glyphMode === "hanzi");
+            this.cols = Math.ceil(width / this.cw);
+            this.rows = Math.ceil(height / this.ch);
+          }
           this.canvas.width = Math.round(width * dpr);
           this.canvas.height = Math.round(height * dpr);
           this.bg.width = this.canvas.width;
@@ -1423,6 +1455,9 @@
           this.sharkGlyph = new Uint16Array(n);
           this.sharkShadow = new Uint8Array(n);
           this.fishStamp = new Uint32Array(n);
+          this.candStamp = new Uint32Array(n);
+          this.drawn = new Int32Array(n);
+          this.cellStamp = new Uint32Array(n);
           for (let i = 0; i < n; i++) {
             const col = i % this.cols;
             const row = i / this.cols | 0;
@@ -1438,7 +1473,7 @@
           const { width: W, height: H, dpr, cw, ch } = this;
           g.setTransform(dpr, 0, 0, dpr, 0, 0);
           g.clearRect(0, 0, W, H);
-          paintGrid(g, W, H, cw, ch, dpr, this.dark, this.gridOpacity);
+          if (this.glyphMode !== "blocks") paintGrid(g, W, H, cw, ch, dpr, this.dark, this.gridOpacity);
         }
         render(world, dt) {
           const { ctx, dpr, cols, ch } = this;
@@ -1454,9 +1489,11 @@
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           this.markFish(world);
           this.drawDots(t);
-          ctx.font = `${this.glyphMode === "hanzi" ? 400 : 600} ${Math.round(ch * 0.74)}px ${this.fontFamily}`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
+          if (this.glyphMode !== "blocks") {
+            ctx.font = `${this.glyphMode === "hanzi" ? 400 : 600} ${Math.round(ch * 0.74)}px ${this.fontFamily}`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+          }
           this.drawHeat();
           this.drawFish();
           this.drawSharks(t);
@@ -1534,8 +1571,43 @@
          * Body coordinates: s along the spine (0 snout → 1 tail), v across it.
          * Writes hit* fields and returns whether the point is on the shark.
          */
-        sampleShark(px, py, L) {
+        /** World point at spine fraction s, offset v to the + side of the spine. */
+        bodyPoint(s, v) {
           const { spine, arc } = this;
+          const N = SHARK_NODES;
+          const target = clamp(s, 0, 1) * this.arcTotal;
+          let k = 0;
+          while (k < N - 2 && arc[k + 1] < target) k++;
+          const seg = arc[k + 1] - arc[k] || 1;
+          const t = clamp((target - arc[k]) / seg, 0, 1);
+          const ax = spine[k * 2];
+          const ay = spine[k * 2 + 1];
+          const sx = spine[(k + 1) * 2] - ax;
+          const sy = spine[(k + 1) * 2 + 1] - ay;
+          const len = Math.hypot(sx, sy) || 1;
+          this.tmpPt.x = ax + sx * t - sy / len * v;
+          this.tmpPt.y = ay + sy * t + sx / len * v;
+        }
+        /** Mark every cell whose centre lies within a disc as near this animal. */
+        stampCandidate(cx, cy, rad, stamp) {
+          const { candStamp, cols, rows, cw, ch } = this;
+          if (rad <= 0) return;
+          const c0 = Math.max(0, Math.floor((cx - rad) / cw));
+          const c1 = Math.min(cols - 1, Math.floor((cx + rad) / cw));
+          const r0 = Math.max(0, Math.floor((cy - rad) / ch));
+          const r1 = Math.min(rows - 1, Math.floor((cy + rad) / ch));
+          const rad2 = rad * rad;
+          for (let r = r0; r <= r1; r++) {
+            const dy = (r + 0.5) * ch - cy;
+            const dy2 = dy * dy;
+            for (let c = c0; c <= c1; c++) {
+              const dx = (c + 0.5) * cw - cx;
+              if (dx * dx + dy2 <= rad2) candStamp[r * cols + c] = stamp;
+            }
+          }
+        }
+        sampleShark(px, py, L) {
+          const { arc, segAx, segAy, segSx, segSy, segLen, segInv2, segNx, segNy } = this;
           const N = SHARK_NODES;
           let best = Infinity;
           let bestS = 0;
@@ -1543,22 +1615,20 @@
           let bestNx = 0;
           let bestNy = 0;
           for (let k = 0; k < N - 1; k++) {
-            const ax = spine[k * 2];
-            const ay = spine[k * 2 + 1];
-            const sx = spine[(k + 1) * 2] - ax;
-            const sy = spine[(k + 1) * 2 + 1] - ay;
-            const len2 = sx * sx + sy * sy || 1;
-            const u2 = clamp(((px - ax) * sx + (py - ay) * sy) / len2, 0, 1);
+            const ax = segAx[k];
+            const ay = segAy[k];
+            const sx = segSx[k];
+            const sy = segSy[k];
+            const u2 = clamp(((px - ax) * sx + (py - ay) * sy) * segInv2[k], 0, 1);
             const qx = ax + sx * u2;
             const qy = ay + sy * u2;
-            const d2 = (px - qx) ** 2 + (py - qy) ** 2;
+            const d2 = (px - qx) * (px - qx) + (py - qy) * (py - qy);
             if (d2 < best) {
               best = d2;
-              const len = Math.sqrt(len2);
-              bestS = (arc[k] + u2 * len) / this.arcTotal;
+              bestS = (arc[k] + u2 * segLen[k]) / this.arcTotal;
               bestSign = sx * (py - ay) - sy * (px - ax) >= 0 ? 1 : -1;
-              bestNx = -sy / len * bestSign;
-              bestNy = sx / len * bestSign;
+              bestNx = segNx[k];
+              bestNy = segNy[k];
             }
           }
           const a = Math.sqrt(best);
@@ -1569,6 +1639,8 @@
           this.hitDist = a;
           this.hitS = s;
           this.hitV = a * bestSign;
+          bestNx *= bestSign;
+          bestNy *= bestSign;
           const head = this.shape.head;
           if (head && u < L * (head.sweep + head.depth + head.notch)) {
             const span = L * head.span;
@@ -1655,7 +1727,12 @@
           const { sharkFlag, sharkShade, sharkKey, sharkDepth, sharkKind, sharkShadow, spine, arc, cw, ch, cols, rows } = this;
           sharkFlag.fill(0);
           sharkShadow.fill(0);
-          this.sharkGlyph.fill(0);
+          const blocks = this.glyphMode === "blocks";
+          if (blocks) {
+            this.drawnCount = 0;
+            this.cellFrame++;
+            this.sharkGlyph.fill(0);
+          }
           for (const sh of sharks) {
             const L = sh.length;
             const N = SHARK_NODES;
@@ -1685,6 +1762,22 @@
               arc[k] = arc[k - 1] + Math.hypot(spine[k * 2] - spine[(k - 1) * 2], spine[k * 2 + 1] - spine[(k - 1) * 2 + 1]);
             }
             this.arcTotal = arc[N - 1] || 1;
+            for (let k = 0; k < N - 1; k++) {
+              const ax = spine[k * 2];
+              const ay = spine[k * 2 + 1];
+              const sx = spine[(k + 1) * 2] - ax;
+              const sy = spine[(k + 1) * 2 + 1] - ay;
+              const len2 = sx * sx + sy * sy || 1;
+              const len = Math.sqrt(len2);
+              this.segAx[k] = ax;
+              this.segAy[k] = ay;
+              this.segSx[k] = sx;
+              this.segSy[k] = sy;
+              this.segLen[k] = len;
+              this.segInv2[k] = 1 / len2;
+              this.segNx[k] = -sy / len;
+              this.segNy[k] = sx / len;
+            }
             const bank = clamp(sh.turn * 0.45, -0.35, 0.35);
             const flex = 1 + 0.06 * Math.sin(sh.phase * 0.5);
             const reachFin = this.shape.pectoral[3];
@@ -1706,11 +1799,98 @@
             const r0 = Math.max(0, Math.floor((minY - reach) / ch));
             const r1 = Math.min(rows - 1, Math.floor((maxY + reach) / ch));
             if (c0 > c1 || r0 > r1) continue;
+            const halfDiag = Math.hypot(cw, ch) * 0.5;
             const skipBeyond = reach + Math.hypot(cw, ch);
             const shadowDc = Math.round(L * 0.035 / cw) + 1;
             const shadowDr = Math.round(L * 0.02 / ch) + 1;
+            const fine = this.glyphMode === "blocks";
+            let stamp = 0;
+            if (fine) {
+              stamp = ++this.candFrame;
+              for (let k = 0; k < N; k++) {
+                const rad = this.shape.halfWidth(k / (N - 1)) * L + halfDiag + 1;
+                this.stampCandidate(spine[k * 2], spine[k * 2 + 1], rad, stamp);
+              }
+              const [p0, p1, p2] = this.shape.pectoral;
+              for (const sgn of [-1, 1]) {
+                const tip = sgn > 0 ? this.finTipRight : this.finTipLeft;
+                if (tip <= 0) continue;
+                const steps = this.shape === humpback ? 6 : this.shape === orca ? 8 : 5;
+                for (let i = 0; i <= steps; i++) {
+                  const t2 = i / steps;
+                  let sc;
+                  let width;
+                  if (this.shape === humpback) {
+                    sc = 0.29 + 0.12 * t2 - 0.04 * Math.sin(Math.PI * t2);
+                    width = 0.05 * (1 - 0.5 * t2) * Math.sqrt(Math.max(0, 1 - t2 ** 6)) * L;
+                  } else if (this.shape === orca) {
+                    sc = 0.31 + 0.1 * t2;
+                    const q = (t2 - 0.48) / 0.52;
+                    width = 0.085 * Math.sqrt(Math.max(0, 1 - q * q)) * L;
+                  } else {
+                    sc = (p0 + p1) / 2 * (1 - t2) + p2 * t2;
+                    width = (p1 - p0) / 2 * (1 - t2) * L;
+                  }
+                  this.bodyPoint(sc, sgn * tip * t2);
+                  this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + halfDiag + 1, stamp);
+                }
+              }
+              const [v0, v1, v2, vr] = this.shape.pelvic;
+              if (vr > 0) {
+                const tip = L * vr;
+                for (const sgn of [-1, 1]) {
+                  for (let i = 0; i <= 2; i++) {
+                    const t2 = i / 2;
+                    const sc = (v0 + v1) / 2 * (1 - t2) + v2 * t2;
+                    const width = (v1 - v0) / 2 * (1 - t2) * L;
+                    this.bodyPoint(sc, sgn * tip * t2);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + tip / 2 * 0.5 + halfDiag + 1, stamp);
+                  }
+                }
+              }
+              if (this.shape === humpback || this.shape === orca) {
+                for (const sgn of [-1, 1]) {
+                  for (let i = 0; i <= 8; i++) {
+                    const t2 = 0.03 + i / 8 * 0.94;
+                    const front = 0.86 + 0.12 * t2 ** 1.7;
+                    const back = 0.945 + 0.035 * t2 + 0.028 * Math.sin(Math.PI * t2);
+                    const sc = (front + back) / 2;
+                    const width = (back - front) / 2 * L;
+                    this.bodyPoint(sc, sgn * 0.22 * L * t2);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + 0.22 * L / 8 * 0.4 + halfDiag + 1, stamp);
+                  }
+                }
+              } else if (this.shape.caudal > 0) {
+                const tip = this.shape.caudal * L;
+                for (const sgn of [-1, 1]) {
+                  for (let i = 0; i <= 2; i++) {
+                    const t2 = i / 2;
+                    const sc = (0.86 + 0.95) / 2 * (1 - t2) + t2;
+                    const width = (0.95 - 0.86) / 2 * (1 - t2) * L;
+                    this.bodyPoint(sc, sgn * tip * t2);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + tip / 2 * 0.5 + halfDiag + 1, stamp);
+                  }
+                }
+              }
+              const head = this.shape.head;
+              if (head) {
+                const span = L * head.span;
+                for (const sgn of [-1, 1]) {
+                  for (let i = 0; i < 8; i++) {
+                    const rr = (i + 0.5) / 8;
+                    const front = L * head.sweep * rr * rr + L * head.notch * Math.max(0, 1 - rr / 0.14);
+                    const depth = L * head.depth * (1 - 0.2 * rr ** 4);
+                    const sc = (front + depth / 2) / L;
+                    this.bodyPoint(sc, sgn * span * rr);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, depth / 2 + span / 8 * 0.4 + halfDiag + 1, stamp);
+                  }
+                }
+              }
+            }
             for (let r = r0; r <= r1; r++) {
               for (let c = c0; c <= c1; c++) {
+                const i0 = r * cols + c;
+                if (fine && this.candStamp[i0] !== stamp) continue;
                 const x = c * cw;
                 const y = r * ch;
                 const centerHit = this.sampleShark(x + cw / 2, y + ch / 2, L);
@@ -1720,8 +1900,23 @@
                 const s = this.hitS;
                 const v = this.hitV;
                 let hits = centerHit ? 1 : 0;
-                for (let k = 0; k < SUBSAMPLES.length; k += 2) {
-                  if (this.sampleShark(x + SUBSAMPLES[k] * cw, y + SUBSAMPLES[k + 1] * ch, L)) hits++;
+                let settled = false;
+                if (fine) {
+                  const wb = this.shape.halfWidth(s) * L;
+                  if (centerHit) {
+                    if (this.hitDist < wb && wb - this.hitDist > halfDiag) {
+                      hits = 5;
+                      settled = true;
+                    }
+                  } else if (this.hitDist - wb > halfDiag) {
+                    hits = 0;
+                    settled = true;
+                  }
+                }
+                if (!settled) {
+                  for (let k = 0; k < SUBSAMPLES.length; k += 2) {
+                    if (this.sampleShark(x + SUBSAMPLES[k] * cw, y + SUBSAMPLES[k + 1] * ch, L)) hits++;
+                  }
                 }
                 if (hits === 0) continue;
                 const coverage = hits / 5;
@@ -1732,7 +1927,13 @@
                 sharkKind[i] = kindIndex;
                 if (centerHit && coverage >= 0.6) {
                   sharkFlag[i] = flag;
-                  if (this.glyphMode === "hanzi" && (sh.kind === "whale" || sh.kind === "orca")) {
+                  if (blocks) {
+                    this.sharkGlyph[i] = 0;
+                    if (this.cellStamp[i] !== this.cellFrame) {
+                      this.cellStamp[i] = this.cellFrame;
+                      this.drawn[this.drawnCount++] = i;
+                    }
+                  } else if (this.glyphMode === "hanzi" && (sh.kind === "whale" || sh.kind === "orca")) {
                     const glyph = flag === FLAG_EYE ? "\u76EE" : flag === FLAG_FIN ? s >= 0.84 ? "\u5C3E" : "\u9CCD" : flag === FLAG_RIDGE ? "\u9CCD" : s < 0.1 ? "\u543B" : s < 0.6 && Math.abs(v) < this.shape.halfWidth(s) * L * 0.32 ? "\u80CC" : "";
                     this.sharkGlyph[i] = glyph ? glyph.charCodeAt(0) : 0;
                     if (secretCells && !glyph && flag === FLAG_BODY && v > 0 && s >= 0.28 && s < 0.64) {
@@ -1753,6 +1954,10 @@
                   sharkFlag[i] = FLAG_EDGE;
                   this.sharkGlyph[i] = 0;
                   sharkShade[i] = coverage;
+                  if (blocks && this.cellStamp[i] !== this.cellFrame) {
+                    this.cellStamp[i] = this.cellFrame;
+                    this.drawn[this.drawnCount++] = i;
+                  }
                 }
               }
             }
@@ -1763,9 +1968,61 @@
         }
         drawSharks(t) {
           const { ctx, cols, rows, cw, ch, sharkFlag, sharkShade, sharkKey, sharkDepth, sharkKind } = this;
-          const glyphs = GLYPHS[this.glyphMode];
-          const n = cols * rows;
-          for (let i = 0; i < n; i++) {
+          if (this.glyphMode === "blocks") {
+            const paths = this.blockPaths;
+            paths.clear();
+            const styles = this.bodyStyles;
+            const accents = this.accents;
+            const eyeColor = this.eyeColor;
+            const dpr = this.dpr;
+            const stepX = cw * dpr;
+            const stepY = ch * dpr;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            for (let q = 0; q < this.drawnCount; q++) {
+              const i = this.drawn[q];
+              const flag = sharkFlag[i];
+              if (!flag) continue;
+              const col = i % cols;
+              const row = i / cols | 0;
+              const x0 = Math.round(col * stepX);
+              const x1 = Math.round((col + 1) * stepX);
+              const y0 = Math.round(row * stepY);
+              const y1 = Math.round((row + 1) * stepY);
+              const shade = sharkShade[i];
+              const dim = 0.7 + 0.3 * sharkDepth[i];
+              let color;
+              if (flag === FLAG_EDGE) {
+                const key = sharkKey[i];
+                const tick = Math.floor(t * 2.4 + key % 997 / 97);
+                const roll = hash3(key, tick, 7);
+                color = roll < 0.07 ? accents[key % accents.length] : styles[clamp(Math.round((70 + shade * 80) * dim), 0, 255)];
+              } else {
+                let lvl;
+                if (flag === FLAG_RIDGE) lvl = 226;
+                else if (flag === FLAG_EYE) lvl = 46 + shade * 160;
+                else if (flag === FLAG_MARK) lvl = 24 + shade * 22;
+                else if (flag === FLAG_FIN) lvl = 40 + shade * 120;
+                else lvl = 46 + shade * 160;
+                lvl *= dim;
+                color = flag === FLAG_WHITE ? "#f5f5f0" : flag === FLAG_EYE && eyeColor ? eyeColor : styles[clamp(Math.round(lvl), 0, 255)];
+              }
+              let path = paths.get(color);
+              if (!path) {
+                path = new Path2D();
+                paths.set(color, path);
+              }
+              path.rect(x0, y0, x1 - x0, y1 - y0);
+            }
+            for (const [color, path] of paths) {
+              ctx.fillStyle = color;
+              ctx.fill(path);
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return;
+          }
+          const glyphs = GLYPHS[this.glyphMode === "hanzi" ? "hanzi" : "ascii"];
+          for (let q = 0; q < cols * rows; q++) {
+            const i = q;
             const flag = sharkFlag[i];
             if (!flag) continue;
             const col = i % cols;
@@ -1779,9 +2036,9 @@
             const tick = Math.floor(t * 2.4 + key % 997 / 97);
             const roll = hash3(key, tick, 7);
             if (flag === FLAG_EDGE) {
-              const set = shade >= 0.5 ? glyphs.edgeHeavy : glyphs.edgeLight;
               const g = (70 + shade * 80) * dim;
               ctx.fillStyle = roll < 0.07 ? this.accents[key % this.accents.length] : this.bodyColor(g);
+              const set = shade >= 0.5 ? glyphs.edgeHeavy : glyphs.edgeLight;
               ctx.fillText(set[(key >>> 8) % set.length], x + cw / 2, y + ch / 2 + 1, Math.max(1, cw - 1));
               continue;
             }
@@ -1844,25 +2101,40 @@
         }
         drawFish() {
           const { ctx, cw, ch, cols, fishBuckets } = this;
-          const glyphs = GLYPHS[this.glyphMode].fish;
+          const blocks = this.glyphMode === "blocks";
+          const glyphs = GLYPHS[this.glyphMode === "hanzi" ? "hanzi" : "ascii"].fish;
           for (let b = 0; b < fishBuckets.length; b++) {
             const bucket = fishBuckets[b];
             if (!bucket.length) continue;
             ctx.fillStyle = this.fishStyles[b];
             for (const i of bucket) {
-              ctx.fillText(glyphs[i % glyphs.length], i % cols * cw + cw / 2, (i / cols | 0) * ch + ch / 2 + 1, Math.max(1, cw - 1));
+              const col = i % cols;
+              const row = i / cols | 0;
+              if (blocks) {
+                const w = Math.max(2, Math.round(cw * 0.3));
+                const h = Math.max(2, Math.round(ch * 0.22));
+                ctx.fillRect(col * cw + (cw - w) / 2, row * ch + (ch - h) / 2, w, h);
+              } else {
+                ctx.fillText(glyphs[i % glyphs.length], col * cw + cw / 2, row * ch + ch / 2 + 1, Math.max(1, cw - 1));
+              }
             }
           }
         }
         drawHeat() {
           const { ctx, heat, cols, cw, ch } = this;
+          const blocks = this.glyphMode === "blocks";
           for (let i = 0; i < heat.length; i++) {
             const h = heat[i];
             if (h < 0.08) continue;
             const col = i % cols;
             const row = i / cols | 0;
             ctx.fillStyle = `rgba(${this.rgb.join(",")},${Math.min(1, h * 1.6).toFixed(2)})`;
-            ctx.fillText(h > 0.6 ? "*" : "\xB7", col * cw + cw / 2, row * ch + ch / 2 + 1, Math.max(1, cw - 1));
+            if (blocks) {
+              const size = Math.max(2, Math.round(cw * (h > 0.6 ? 0.45 : 0.28)));
+              ctx.fillRect(col * cw + (cw - size) / 2, row * ch + (ch - size) / 2, size, size);
+            } else {
+              ctx.fillText(h > 0.6 ? "*" : "\xB7", col * cw + cw / 2, row * ch + ch / 2 + 1, Math.max(1, cw - 1));
+            }
           }
         }
         /**
@@ -2685,6 +2957,7 @@
     "app-core.js"() {
       init_engine();
       var ALL_PAGE = document.documentElement.hasAttribute("data-all");
+      var BLOCKS_PAGE = document.documentElement.hasAttribute("data-blocks");
       var STORAGE_KEY = ALL_PAGE ? "umbra:sharks-whales-all:v1" : "umbra:sharks-whales:v1";
       var SPECIES2 = [
         { kind: "whale", name: "Humpback", group: "whale", size: 1.05, zh: "\u5EA7\u5934\u9CB8" },
@@ -2734,7 +3007,7 @@
       var SLIDER_DEFS = [...SLIDERS.motion, ...SLIDERS.water];
       var SLIDER_BY_KEY = new Map(SLIDER_DEFS.map((d) => [d.key, d]));
       var REBUILD_KEYS = /* @__PURE__ */ new Set(["size", "fishCount", "gridScale"]);
-      var GLYPH_CLASS = { ascii: "glyph-ascii", hanzi: "glyph-hanzi", kanji: "glyph-kanji" };
+      var GLYPH_CLASS = { ascii: "glyph-ascii", hanzi: "glyph-hanzi", kanji: "glyph-kanji", blocks: "glyph-ascii" };
       var clamp3 = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
       var narrow = window.matchMedia("(max-width: 700px)").matches;
       var prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
@@ -2806,7 +3079,8 @@
           engine.destroy();
           engine = null;
         }
-        canvas.className = GLYPH_CLASS[state.glyphMode];
+        const glyphMode = BLOCKS_PAGE ? "blocks" : state.glyphMode;
+        canvas.className = GLYPH_CLASS[glyphMode];
         canvas.style.opacity = String(state.opacity);
         engine = new OceanEngine(
           canvas,
@@ -2818,7 +3092,7 @@
           state.fishCount,
           state.wake,
           state.color,
-          state.glyphMode,
+          glyphMode,
           state.shimmer,
           "primary",
           state.bodySwing,
