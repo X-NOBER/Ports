@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- Single-file page for the BO1 Zombies port (X-NOBER/Ports, folder bo1-zombies).
+     Every file it loads comes from jsDelivr (X-NOBER/Ports at the commit below), so nothing else has to be hosted:
+     the Ascension map page, the site's scripts, the engine and its pack. Files over 20 MB are stored in the
+     repository as parts and joined in code (the game's own split.js does that in the page, in its workers and in
+     the engine).
+     Host it where COOP and COEP can be sent: the game's shared WebAssembly memory needs cross-origin isolation
+     (Cross-Origin-Opener-Policy: same-origin, Cross-Origin-Embedder-Policy: require-corp; the folder's _headers file
+     does this on Cloudflare Pages, Netlify and the like). Opened without them, the page says so. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ascension</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #e8e8e8; }
+  #single-status { position: absolute; inset: auto 0 1.5rem 0; margin: 0; text-align: center; font: 14px/1.4 system-ui, sans-serif; padding: 0 1rem; }
+</style>
+</head>
+<body>
+<p id="single-status">Loading Ascension&hellip;</p>
+<script>
+(() => {
+  // The game this file is for, and the map it opens (the port ships Ascension's pack).
+  const GAME = 'bo1-zombies';
+  const MAP = 'ascension';
+  // X-NOBER/Ports at this commit. Update it to pin a newer version of the port.
+  const COMMIT = 'main';
+  // Every file comes from jsDelivr; its addresses serve the same files, so one that refuses a request is tried next.
+  const MIRRORS = [
+    'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@' + COMMIT + '/' + GAME + '/',
+    'https://fastly.jsdelivr.net/gh/X-NOBER/Ports@' + COMMIT + '/' + GAME + '/',
+    'https://gcore.jsdelivr.net/gh/X-NOBER/Ports@' + COMMIT + '/' + GAME + '/',
+  ];
+  const status = document.getElementById('single-status');
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  // jsDelivr answers 403 for a file its edge has not stored yet and serves it a moment later, so a refusal and a
+  // gateway error are tried again (bypassing the browser's copy of that answer), a few times with a short wait.
+  async function fetchFrom(rel, init) {
+    let last = null;
+    for (let round = 0; round < 12; round++) {
+      for (const base of MIRRORS) {
+        try {
+          const res = await fetch(base + rel, round === 0 ? init : { ...(init || {}), cache: 'no-store' });
+          if (res.ok) return { res, base };
+          last = res;
+          if (res.status < 500 && res.status !== 403) return { res, base };
+        } catch (error) { last = error; }
+      }
+      await sleep(Math.min(250 * (round + 1), 2000));
+    }
+    if (last instanceof Response) return { res: last, base: MIRRORS[0] };
+    throw last || new Error('Could not fetch ' + rel);
+  }
+
+  (async () => {
+    try {
+      // The map's own page tells this file what it needs: its head, its markup and its script. Nothing has to be
+      // written down here twice.
+      const { res, base } = await fetchFrom(MAP + '.html');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      let html = await res.text();
+      // The page is served from the game's folder on jsDelivr: every file it names must point there, not at the
+      // place this file is hosted. Its head scripts (the vel.gg root-routing <base> one) are not copied.
+      html = html.replaceAll('="art/', `="${base}art/`)
+        .replaceAll('href="play.css"', `href="${base}play.css"`)
+        .replaceAll('src="play.js"', `src="${base}play.js"`)
+        .replaceAll('url(art/', `url(${base}art/`);
+
+      const parsed = new DOMParser().parseFromString(html, 'text/html');
+      document.title = parsed.querySelector('title')?.textContent || document.title;
+      const map = parsed.documentElement.dataset.map;
+      if (map) document.documentElement.dataset.map = map; // the engine and the scripts read <html data-map>
+      for (const node of parsed.head.querySelectorAll('link, style')) document.head.append(document.importNode(node, true));
+      // The body markup is copied as it is; its scripts do not run through innerHTML (the module is added below).
+      document.body.innerHTML = parsed.body.innerHTML;
+      for (const script of document.body.querySelectorAll('script')) script.remove();
+      if (parsed.body.dataset.screen) document.body.dataset.screen = parsed.body.dataset.screen;
+
+      const module = document.createElement('script');
+      module.type = 'module';
+      module.src = base + 'play.js';
+      module.onload = () => status.remove();
+      module.onerror = () => { status.textContent = 'Could not fetch the game from jsDelivr. Check the connection and reload.'; };
+      document.body.append(module);
+    } catch (error) {
+      status.textContent = 'Could not fetch the game from jsDelivr: ' + error.message;
+    }
+  })();
+})();
+</script>
+</body>
+</html>

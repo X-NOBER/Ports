@@ -1,0 +1,65 @@
+{
+ "chunk": 20971520,
+ "files": {
+  "artifacts/kino-pipelines.json": [
+   2,
+   22105097
+  ],
+  "artifacts/zombie_cod5_asylum-pipelines.json": [
+   2,
+   25712298
+  ],
+  "artifacts/zombie_cosmodrome-pipelines.json": [
+   2,
+   25139583
+  ],
+  "ascension/pack/main/iw_04.iwd": [
+   3,
+   44605476
+  ],
+  "ascension/pack/main/iw_25.iwd": [
+   2,
+   21479932
+  ],
+  "ascension/pack/main/iw_28.iwd": [
+   2,
+   31343974
+  ],
+  "ascension/pack/main/localized_English_iw06.iwd": [
+   5,
+   98976220
+  ],
+  "ascension/pack/mods/cstest/cs2_images.iwd": [
+   2,
+   24520818
+  ],
+  "ascension/pack/mods/cstest/cs2_skins.iwd": [
+   2,
+   21605568
+  ],
+  "ascension/pack/mods/cstest/cs2_sounds.iwd": [
+   4,
+   70533209
+  ],
+  "ascension/pack/mods/cstest/mod.ff": [
+   3,
+   52676736
+  ],
+  "ascension/pack/web/shaders/shaders-wgsl.pack": [
+   3,
+   53129715
+  ],
+  "ascension/pack/web/shaders/shaders.pack": [
+   2,
+   22500113
+  ],
+  "ascension/pack/web/sound/sounds.pack": [
+   4,
+   67584764
+  ],
+  "ascension/pack/zone/Common/common_zombie.ff": [
+   4,
+   79661361
+  ]
+ }
+}
