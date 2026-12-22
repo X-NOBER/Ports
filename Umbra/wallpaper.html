@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-all data-bare data-blocks>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sharks &amp; Whales · Wallpaper</title>
+<meta name="description" content="A live ASCII ocean wallpaper: humpback whales, orcas and every shark species with a school of small fish, at 1.15× size.">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="wallpaper/style.css">
+</head>
+<body>
+<canvas id="ocean" class="glyph-ascii" aria-hidden="true"></canvas>
+
+<header class="brand">
+  <p class="eyebrow">ASCII Ocean · Live</p>
+  <h1>Sharks <em>&amp;</em> Whales</h1>
+  <p class="lede">Humpbacks and orcas cross the same water as hammerheads, tigers and makos, every body drawn one letter at a time. Move the pointer to part the school of fish; click to send up a splash.</p>
+</header>
+
+<div class="toolbar">
+  <button class="pill" id="themeBtn" type="button" aria-label="Switch theme">Day mode</button>
+  <button class="pill" id="panelBtn" type="button" aria-controls="panel" aria-expanded="false">Controls</button>
+</div>
+
+<aside class="panel" id="panel" data-open="false" aria-label="Ocean controls" inert>
+  <header class="panel-head">
+    <div>
+      <p class="eyebrow">Tune the sea</p>
+      <h2>Ocean controls</h2>
+    </div>
+    <button class="icon-btn" id="panelClose" type="button" aria-label="Close controls">&times;</button>
+  </header>
+
+  <p class="panel-hint" id="castCount" aria-live="polite"></p>
+
+  <section class="group">
+    <h3>Cast</h3>
+    <div class="presets" id="presets"></div>
+    <div class="chips" id="speciesChips"></div>
+  </section>
+
+  <section class="group">
+    <h3>Look</h3>
+    <div class="row">
+      <span class="row-label">Theme</span>
+      <div class="seg" data-seg="theme" role="group" aria-label="Theme">
+        <button type="button" data-value="dark">Night</button>
+        <button type="button" data-value="light">Day</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">Character style</span>
+      <div class="seg" data-seg="glyphMode" role="group" aria-label="Character style">
+        <button type="button" data-value="ascii">ASCII</button>
+        <button type="button" data-value="hanzi">汉字</button>
+        <button type="button" data-value="kanji">Kanji</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">Ocean colour</span>
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <div class="row">
+      <span class="row-label">Colourful shimmer</span>
+      <button class="switch" type="button" role="switch" aria-checked="false" data-toggle="shimmer" aria-label="Colourful shimmer"></button>
+    </div>
+  </section>
+
+  <section class="group">
+    <h3>Motion</h3>
+    <div id="motionRows"></div>
+  </section>
+
+  <section class="group">
+    <h3>Water</h3>
+    <div id="waterRows"></div>
+  </section>
+
+  <footer class="panel-foot">
+    <button class="pill" type="button" id="resetBtn">Restore defaults</button>
+    <p class="note">Preferences stay in this browser. Systems set to reduced motion get one settled frame instead of the loop. Built from <a href="https://github.com/stackedlol/ascii-sharks" target="_blank" rel="noopener">stackedlol/ascii-sharks</a> and <a href="https://github.com/Chael-Chael/dsh-ascii-whales" target="_blank" rel="noopener">Chael-Chael/dsh-ascii-whales</a>. The interactive models from <a href="lab/09-whale/model.html" target="_blank" rel="noopener">Whale Breach</a> and <a href="lab/03-shark-intercept/model.html" target="_blank" rel="noopener">Shark Intercept</a> sit in <code>lab/</code>.</p>
+  </footer>
+</aside>
+
+<p class="hint" aria-hidden="true">Move to stir the school &middot; Click to splash</p>
+
+<script src="wallpaper/wallpaper.js"></script>
+</body>
+</html>

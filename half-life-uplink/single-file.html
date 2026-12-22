@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<!-- Single file for the Half-Life: Uplink web port (X-NOBER/Ports).
+     Paste it into any editor and open it: every file it needs (page, CSS,
+     engine and game data) is fetched from jsDelivr, so it runs anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Half-Life: Uplink</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #080808;
+    color: #d8ded3;
+    font-family: Tahoma, Verdana, sans-serif;
+    overflow: hidden;
+  }
+  #app { position: absolute; inset: 0; z-index: 1; }
+  canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; outline: none; }
+  #status { position: absolute; inset: auto 0 1.5rem 0; z-index: 2; text-align: center; color: #b0b8ab; padding: 0 1rem; }
+  #status:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p id="status"></p>
+<script>
+(() => {
+  // The game this file is for. Update the commit to pin a version.
+  const GAME = 'half-life-uplink';
+  // Every file comes from jsDelivr; its four addresses serve the same files,
+  // so one that refuses a request is tried next.
+  const MIRRORS = [
+    'https://cdn.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+    'https://fastly.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+    'https://gcore.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+    'https://testingcf.jsdelivr.net/gh/X-NOBER/Ports@aae8060/',
+  ].map((host) => host + GAME + '/');
+  // Files over jsDelivr's 20 MB file limit are split into parts in the
+  // repository and put back together here when the game asks for them.
+  const PARTS = {};
+
+  const status = document.getElementById('status');
+  const realFetch = window.fetch.bind(window);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // HTML editors run the page from about:blank or about:srcdoc, which have
+  // no path to resolve a relative URL against. The app builds its URLs with
+  // `new URL(path, window.location.href)` before it fetches anything, so
+  // give that call a base to work with.
+  const PLACE = 'https://single-file.invalid/';
+  const RealURL = window.URL;
+  function SafeURL(input, base) {
+    try {
+      return base === undefined ? new RealURL(input) : new RealURL(input, base);
+    } catch (error) {
+      if (base === undefined) throw error;
+      return new RealURL(input, PLACE);
+    }
+  }
+  SafeURL.prototype = RealURL.prototype;
+  Object.setPrototypeOf(SafeURL, RealURL);
+  window.URL = SafeURL;
+
+  // One file, by its path in the game folder: the first jsDelivr address
+  // that has it wins.
+  //
+  // jsDelivr's edges answer 403 ("package size exceeded the configured
+  // limit") for a file they have not stored yet, and then serve it a
+  // moment later. So a refusal is tried again, bypassing the browser's
+  // copy of that refusal, a few times with a short wait.
+  async function fetchFrom(rel, init) {
+    let last = null;
+    for (let round = 0; round < 12; round++) {
+      for (const base of MIRRORS) {
+        const options = round === 0 ? init : { ...(init || {}), cache: 'no-store' };
+        try {
+          const res = await realFetch(base + rel, options);
+          if (res.ok) return { res, base };
+          last = res;
+          // Only 403 (jsDelivr refusing) and gateway errors are worth it.
+          if (res.status < 500 && res.status !== 403) {
+            return { res, base };
+          }
+        } catch (error) {
+          last = error;
+        }
+      }
+      await sleep(Math.min(250 * (round + 1), 2000));
+    }
+    if (last instanceof Response) return { res: last, base: MIRRORS[0] };
+    throw last || new Error('Could not fetch ' + rel);
+  }
+
+  async function fetchRepo(rel, init) {
+    return (await fetchFrom(rel, init)).res;
+  }
+
+  // A split file: fetch each part from jsDelivr, in order, as one response.
+  async function fetchJoined(rel, count) {
+    const pieces = [];
+    let size = 0;
+    for (let i = 1; i <= count; i++) {
+      const res = await fetchRepo(rel + '.part' + i);
+      if (!res.ok) throw new Error('part ' + i + ': HTTP ' + res.status);
+      const piece = new Uint8Array(await res.arrayBuffer());
+      pieces.push(piece);
+      size += piece.length;
+    }
+    const whole = new Uint8Array(size);
+    let at = 0;
+    for (const piece of pieces) {
+      whole.set(piece, at);
+      at += piece.length;
+    }
+    return new Response(whole, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(size),
+      },
+    });
+  }
+
+  function gameFile(rel, init) {
+    return Object.prototype.hasOwnProperty.call(PARTS, rel)
+      ? fetchJoined(rel, PARTS[rel])
+      : fetchRepo(rel, init);
+  }
+
+  // The app fetches the game data relative to the page it is on. This page
+  // is not in the game's folder, so send those requests to jsDelivr too.
+  window.fetch = function (input, init) {
+    let url = typeof input === 'string' ? input
+      : input instanceof URL ? input.href
+      : input && typeof input.url === 'string' ? input.url : String(input);
+
+    if (!url.startsWith('data:')) {
+      // The engine's own files (wasm, pk3) are asked for at a mirror too.
+      const mirror = MIRRORS.find((base) => url.startsWith(base));
+      if (mirror) {
+        return fetchRepo(url.slice(mirror.length), init);
+      }
+      let pathname = '';
+      try { pathname = new URL(url, location.href).pathname; } catch (e) {}
+      const marker = '/games/' + GAME + '/';
+      const at = pathname.lastIndexOf(marker);
+      if (at !== -1) {
+        // .../games/<game>/valve/... -> <mirror>/<game>/games/<game>/valve/...
+        return gameFile(pathname.slice(at + 1), init);
+      }
+    }
+    return realFetch(input, init);
+  };
+
+  (async () => {
+    window.__AUTO_GAME__ = 'games/' + GAME + '/';
+    try {
+      // The game's own page tells this file which script and stylesheet
+      // its build names, so nothing hashed has to be written down here.
+      const { res: pageRes, base } = await fetchFrom('index.html');
+      if (!pageRes.ok) throw new Error('HTTP ' + pageRes.status);
+      const page = await pageRes.text();
+
+      const title = page.match(/<title>([^<]*)<\/title>/);
+      if (title) document.title = title[1];
+
+      const script = page.match(/<script[^>]*type="module"[^>]*src="([^"]+)"/);
+      const style = page.match(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/);
+      if (!script) throw new Error('the game page names no script');
+
+      if (style) {
+        const css = await fetchRepo(style[1].replace(/^\.\//, ''))
+          .then((res) => res.text());
+        const element = document.createElement('style');
+        element.textContent = css;
+        document.head.appendChild(element);
+      }
+
+      const module = document.createElement('script');
+      module.type = 'module';
+      module.src = new URL(script[1], base).href;
+      module.onerror = () => {
+        status.textContent =
+          'Could not fetch the game from jsDelivr. Check the connection and reload.';
+      };
+      document.body.appendChild(module);
+    } catch (error) {
+      status.textContent =
+        'Could not fetch the game from jsDelivr: ' + error.message;
+    }
+  })();
+})();
+</script>
+</body>
+</html>
