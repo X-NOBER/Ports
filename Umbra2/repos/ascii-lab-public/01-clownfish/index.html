@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Source code and interactive model for the ASCII Lab clownfish reel.">
+  <title>Clownfish and anemone | ASCII Lab</title>
+  <link rel="stylesheet" href="../site.css?v=scene-cards">
+</head>
+<body>
+  <main class="shell">
+    <a class="back" href="../index.html">ASCII Lab gallery</a>
+    <article class="scene scene--source">
+      <img src="preview.webp" width="540" height="960" alt="An orange ASCII clownfish swimming over a sea anemone">
+      <div class="scene-copy">
+        <span class="number">01</span>
+        <h1>Clownfish &amp; anemone</h1>
+        <p>One Python file simulates the fish and anemone, draws them in ASCII, and exports PNG or MP4.</p>
+        <div class="scene-cards scene-cards--listing">
+          <a class="scene-card scene-card--source" href="https://github.com/sapozhkov/ascii-lab-public/blob/main/01-clownfish/clownfish.py" aria-label="View source code on GitHub">
+            <span class="scene-card-header">
+              <span>Source code</span><strong>View on GitHub</strong>
+            </span>
+            <pre class="source-preview"><code><span class="source-line"><span class="source-line-number" aria-hidden="true">10</span><span class="source-text"><span class="source-token--keyword">def</span> <span class="source-token--function">sway</span><span class="source-token--operator">(</span>s<span class="source-token--operator">,</span> beat<span class="source-token--operator">,</span> drive<span class="source-token--operator">,</span> turn<span class="source-token--operator">)</span><span class="source-token--operator">:</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">11</span><span class="source-text">    amp <span class="source-token--operator">=</span> <span class="source-token--number">.014</span> <span class="source-token--operator">+</span> <span class="source-token--number">.105</span> <span class="source-token--operator">*</span> s<span class="source-token--operator">**</span><span class="source-token--number">2</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">12</span><span class="source-text">    wave <span class="source-token--operator">=</span> amp<span class="source-token--operator">*</span><span class="source-token--function">sin</span><span class="source-token--operator">(</span>beat<span class="source-token--operator">-</span><span class="source-token--number">3.4</span><span class="source-token--operator">*</span>s<span class="source-token--operator">)</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">13</span><span class="source-text">    lag <span class="source-token--operator">=</span> s <span class="source-token--operator">-</span> <span class="source-token--number">.25</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">14</span><span class="source-text">    bend <span class="source-token--operator">=</span> lag <span class="source-token--operator">*</span> <span class="source-token--function">abs</span><span class="source-token--operator">(</span>lag<span class="source-token--operator">)</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">15</span><span class="source-text">    <span class="source-token--keyword">return</span> drive<span class="source-token--operator">*</span>wave<span class="source-token--operator">+</span>turn<span class="source-token--operator">*</span>bend</span></span></code></pre>
+          </a>
+          <a class="scene-card scene-card--model" href="model.html" aria-label="Explore the interactive clownfish model">
+            <span class="scene-card-header">
+              <span>Interactive model</span><strong>Explore the model</strong>
+            </span>
+            <span class="model-preview" style="--model-preview-position: center 95%">
+              <img src="model-preview.webp" width="880" height="640" alt="Top view of the clownfish chasing food along its route at 14.25 seconds">
+            </span>
+          </a>
+        </div>
+        <nav class="actions" aria-label="Scene links">
+          <a href="https://github.com/sapozhkov/ascii-lab-public/tree/main/01-clownfish#run-the-renderer">How to run</a>
+          <a href="https://www.instagram.com/reel/Df8L4ZnN4sX/">Watch on Instagram</a>
+          <a href="model.html#visual-references">Visual references</a>
+        </nav>
+        <p class="community-related">
+          Community projects:
+          <a href="../community/#ascii-clownfish-live">ASCII Clownfish Live</a> ·
+          <a href="../community/#clownfish-patternflow">Clownfish on Patternflow</a> ·
+          <a href="../community/#stasiskit">StasisKit</a>
+        </p>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

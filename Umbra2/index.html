@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05080d">
+  <title>Kuro Bisu — ASCII whales &amp; sharks — 280×280 grid</title>
+  <link rel="preload" href="assets/fonts/whales-mono.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas class="ocean-canvas" id="ocean-canvas" aria-label="Live ASCII tank of whales and sharks"></canvas>
+
+  <aside class="panel" aria-label="Tank controls">
+    <div class="panel__head">
+      <span class="panel__title">Tank controls</span>
+      <span class="panel__grid mono" id="grid-label">280 × 280</span>
+    </div>
+
+    <div class="panel__row">
+      <div class="seg" role="group" aria-label="Cast preset">
+        <button type="button" data-preset="all" aria-pressed="true">All</button>
+        <button type="button" data-preset="whales" aria-pressed="false">Whales</button>
+        <button type="button" data-preset="sharks" aria-pressed="false">Sharks</button>
+      </div>
+      <button class="pause-btn" id="motion-toggle" type="button" aria-pressed="false">Pause</button>
+    </div>
+
+    <div class="chips" id="cast-chips" role="group" aria-label="Species"></div>
+
+    <div class="panel__row panel__row--tint">
+      <span class="panel__caption">Tint</span>
+      <div class="swatches" id="tint-swatches" role="group" aria-label="Body tint"></div>
+    </div>
+
+    <div class="sliders">
+      <label class="slider">
+        <span class="slider__name">Speed</span>
+        <input type="range" id="ctl-speed" min="0.1" max="3" step="0.1" value="0.9">
+        <output for="ctl-speed" id="out-speed">0.9×</output>
+      </label>
+      <label class="slider">
+        <span class="slider__name">Grid</span>
+        <input type="range" id="ctl-grid" min="80" max="320" step="20" value="280">
+        <output for="ctl-grid" id="out-grid">280²</output>
+      </label>
+      <label class="slider">
+        <span class="slider__name">Body wave</span>
+        <input type="range" id="ctl-swing" min="0" max="2" step="0.1" value="1">
+        <output for="ctl-swing" id="out-swing">1.0</output>
+      </label>
+      <label class="slider">
+        <span class="slider__name">Grid lines</span>
+        <input type="range" id="ctl-gridopacity" min="0" max="1" step="0.05" value="0">
+        <output for="ctl-gridopacity" id="out-gridopacity">0.00</output>
+      </label>
+      <label class="slider">
+        <span class="slider__name">Wake</span>
+        <input type="range" id="ctl-wake" min="0" max="1" step="0.05" value="0.9">
+        <output for="ctl-wake" id="out-wake">0.9</output>
+      </label>
+      <label class="slider">
+        <span class="slider__name">Animal size</span>
+        <input type="range" id="ctl-fit" min="0.3" max="0.9" step="0.02" value="0.7">
+        <output for="ctl-fit" id="out-fit">0.70</output>
+      </label>
+    </div>
+
+    <div class="panel__row">
+      <div class="seg" role="group" aria-label="Draw stage">
+        <button type="button" data-stage="full" aria-pressed="false">Full</button>
+        <button type="button" data-stage="shaded" aria-pressed="true">Shaded</button>
+        <button type="button" data-stage="silhouette" aria-pressed="false">Silhouette</button>
+        <button type="button" data-stage="spine" aria-pressed="false">Spine</button>
+      </div>
+      <div class="seg" role="group" aria-label="Theme">
+        <button type="button" data-theme="dark" aria-pressed="true">Dark</button>
+        <button type="button" data-theme="light" aria-pressed="false">Paper</button>
+      </div>
+    </div>
+
+    <div class="ram" id="ram-meter" title="JS heap this page is using (performance.memory)">
+      <div class="ram__head">
+        <span class="panel__caption">RAM</span>
+        <span class="ram__value mono" id="ram-value">—</span>
+      </div>
+      <div class="ram__track" role="progressbar" aria-label="Memory usage" id="ram-track">
+        <div class="ram__fill" id="ram-fill"></div>
+      </div>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
