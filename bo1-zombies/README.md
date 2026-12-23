@@ -5,22 +5,27 @@ page, the engine (WebGPU, with a WebGL2 fallback) and the complete pack for Asce
 
 ## Running
 
-The game needs cross-origin isolation (its shared WebAssembly memory), so the host must send these two headers:
+The game's shared WebAssembly memory needs the page to be cross-origin isolated. On a host that sends these two headers
+(Cloudflare Pages and Netlify do, through `_headers` in this folder) that is the case at once:
 
 ```
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-`_headers` in this folder does that on Cloudflare Pages, Netlify and hosts that read it. Serve the folder over HTTPS
-(or `http://localhost`), open `index.html`, pick Ascension and press Play. Browsers: a 64-bit desktop Chrome, Edge or
-Firefox with WebAssembly threads, SIMD and JSPI.
+On any other HTTPS host (GitHub Pages, jsDelivr, a plain static server) the page gets the same headers from a service
+worker: `coi-sw.js`, registered by `play.js` (through `coi.js`) or by `single-file.html`, answers the page's own
+navigation with both, and the page reloads once into the isolated copy. Serve the folder over HTTPS or `localhost`, open
+`index.html`, pick Ascension and press Play. Browsers: a 64-bit desktop Chrome (or Edge), which have service workers,
+WebAssembly threads, SIMD and JSPI; Firefox works too. A browser without service workers (an app's built-in view) cannot
+isolate the page, and the game asks for one of the above.
 
 ## single-file.html
 
-One page that needs nothing hosted here: it fetches the map page, the scripts, the engine and the pack from jsDelivr
-(this repository, pinned to a commit) and starts Ascension. Host it where the two headers above can be sent, as it needs
-the same cross-origin isolation.
+One page that loads nothing from this folder: it fetches the map page, the scripts, the engine and the pack from
+jsDelivr (this repository, pinned to a commit), registers `coi-sw.js` from the same address when it is hosted next to
+it, and starts Ascension. Opened from a jsDelivr address (`https://cdn.jsdelivr.net/gh/X-NOBER/Ports@<commit>/bo1-zombies/single-file.html`)
+in Chrome or Edge it isolates itself the same way.
 
 ## Files over 20 MB
 
