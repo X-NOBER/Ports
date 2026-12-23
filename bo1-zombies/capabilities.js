@@ -7,7 +7,7 @@ export async function checkCapabilities() {
     return { kind: 'mobile', message: 'Five is built for a desktop computer with a keyboard and mouse. Open this link in a current Chrome, Edge or Firefox on your desktop.' };
   if (!isSecureContext) return { kind: 'secure', message: 'Open the HTTPS link. For local play, use http://127.0.0.1:8080. Plain HTTP on a remote computer cannot run Five.' };
   if (!crossOriginIsolated || typeof SharedArrayBuffer === 'undefined')
-    return { kind: 'browser', message: 'Shared memory is unavailable. Open this link directly in a current desktop Chrome, Edge or Firefox. The host must enable cross-origin isolation (COOP and COEP headers).' };
+    return { kind: 'browser', message: 'This browser cannot start the game here: the page is not cross-origin isolated (SharedArrayBuffer is off) and no service worker could turn it on (coi.js). Open the link in a current desktop Chrome, Edge or Firefox, where the page isolates itself, or serve the folder with COOP and COEP headers.' };
   const features = [
     [navigator.storage?.getDirectory && navigator.storage.estimate && navigator.storage.persist && navigator.locks, 'private file storage (OPFS, quota checks and Web Locks)'],
     [window.AudioWorkletNode && window.AudioContext && 'audioWorklet' in AudioContext.prototype, 'AudioWorklet sound'],

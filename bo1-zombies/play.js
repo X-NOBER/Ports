@@ -4,6 +4,7 @@ import { startController, controllerOptions } from './gamepad.js';
 import { downloadMods } from './pack-selection.js';
 import { createEngine, rendererRoute, rendererChoice, glslPack } from './engine.js';
 import { checkCapabilities } from './capabilities.js';
+import { ensureIsolation } from './coi.js';
 import { sizeGameCanvas, renderScaleFor } from './canvas.js';
 import { startTelemetry } from './telemetry.js';
 import { hordeCount, hordeRound, hordeDefaults, HORDE_MIN, HORDE_MAX, HORDE_GAME } from './horde.js';
@@ -752,6 +753,9 @@ $('background-retry').onclick = () => {
 addEventListener('kisak-map-loaded', () => downloader?.postMessage({ type: 'resume-background' }));
 window.addEventListener('pagehide', () => { downloader?.terminate(); engine?.stop().catch(() => {}); });
 try {
+  // coi: on a host that sends no COOP/COEP (GitHub Pages, a static host) the service worker (coi-sw.js) adds them
+  // and this page reloads once into the isolated copy; the check below then finds the shared memory it needs.
+  await ensureIsolation();
   const unsupported = await checkCapabilities();
   if (!document.documentElement.requestFullscreen || !document.exitFullscreen || document.fullscreenEnabled === false) {
     $('fullscreen').checked = false; $('fullscreen').disabled = true;

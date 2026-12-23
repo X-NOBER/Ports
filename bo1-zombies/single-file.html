@@ -56,6 +56,24 @@
   }
 
   (async () => {
+    // coi: on a host that sends no COOP/COEP (jsDelivr, GitHub Pages) the service worker next to this page
+    // (coi-sw.js) adds them: the page reloads once into the isolated copy and the shared memory then works. A host
+    // without service workers (an in-app view, file://) stays as it is.
+    if (!crossOriginIsolated && globalThis.navigator?.serviceWorker && globalThis.isSecureContext) {
+      try {
+        const KEY = 'bo1z-coi-reload', here = location.href, container = navigator.serviceWorker;
+        await container.register(new URL('coi-sw.js', here).href, { scope: new URL('./', here).pathname });
+        await container.ready;
+        if (!container.controller) await new Promise(resolve => {
+          const done = () => { container.removeEventListener('controllerchange', done); resolve(); };
+          container.addEventListener('controllerchange', done); setTimeout(done, 3000);
+        });
+        const last = Number(sessionStorage.getItem(KEY)) || 0;
+        if (container.controller && Date.now() - last > 30000) {
+          sessionStorage.setItem(KEY, String(Date.now())); location.reload(); return;
+        }
+      } catch { /* no service worker here: play.js reports what is missing */ }
+    }
     try {
       // The map's own page tells this file what it needs: its head, its markup and its script. Nothing has to be
       // written down here twice.
