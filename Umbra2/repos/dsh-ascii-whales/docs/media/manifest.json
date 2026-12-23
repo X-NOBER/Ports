@@ -1,0 +1,139 @@
+{
+  "viewport": [
+    1280,
+    800
+  ],
+  "gif": [
+    960,
+    600
+  ],
+  "fps": 15,
+  "scenes": [
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "light",
+      "glyphMode": "ascii",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 17.997,
+      "duration": 7.32
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "dark",
+      "glyphMode": "ascii",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 36.01,
+      "duration": 7.331000000000003
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "hanzi-light",
+      "glyphMode": "hanzi",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 53.614,
+      "duration": 7.396000000000001
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "hanzi-dark",
+      "glyphMode": "hanzi",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 70.512,
+      "duration": 7.397999999999996
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "kanji-light",
+      "glyphMode": "kanji",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 88.539,
+      "duration": 7.471999999999994
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "kanji-dark",
+      "glyphMode": "kanji",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 104.517,
+      "duration": 7.483000000000004
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "settings",
+      "glyphMode": "ascii",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 115.764,
+      "duration": 11.912000000000006
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "fonts",
+      "glyphMode": "ascii",
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 130.548,
+      "duration": 9.740999999999985
+    },
+    {
+      "bodySwing": 0.8,
+      "turnAgility": 0.7,
+      "tailFrequency": 0.8,
+      "id": "species",
+      "species": [
+        "humpback",
+        "orca"
+      ],
+      "glyphModes": [
+        "ascii",
+        "kanji"
+      ],
+      "speed": 0.65,
+      "gridScale": 1,
+      "size": 1.2,
+      "start": 148.089,
+      "duration": 22.982
+    }
+  ],
+  "results": [
+    "light: background, animation, native theme, input click-through PASS",
+    "dark: background, animation, native theme, input click-through PASS",
+    "hanzi-light: background, animation, native theme, input click-through PASS",
+    "hanzi-dark: background, animation, native theme, input click-through PASS",
+    "kanji-light: background, animation, native theme, input click-through PASS",
+    "kanji-dark: background, animation, native theme, input click-through PASS",
+    "species: Humpback → Orca, ASCII → Kanji, saved selection PASS",
+    "browser page errors: 0",
+    "all recordings: swing 0.8, agility 0.7, tail frequency 0.8, speed 0.65, size 1.2, grid 1; reset verified PASS"
+  ]
+}

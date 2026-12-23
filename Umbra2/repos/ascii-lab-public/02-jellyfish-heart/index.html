@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Two procedural ASCII jellyfish form a heart.">
+  <title>Jellyfish heart | ASCII Lab</title>
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <main class="shell">
+    <a class="back" href="../index.html">ASCII Lab gallery</a>
+    <article class="scene scene--source">
+      <img src="preview.webp" width="540" height="960" alt="Two glowing ASCII jellyfish forming a heart">
+      <div class="scene-copy">
+        <span class="number">02</span>
+        <h1>Jellyfish heart</h1>
+        <p>Two ASCII jellyfish spiral upward together. Seen from the side, their bells and tentacles form a heart.</p>
+        <div class="scene-cards scene-cards--listing">
+          <a class="scene-card scene-card--source" href="https://github.com/sapozhkov/ascii-lab-public/blob/main/02-jellyfish-heart/jellyfish.py" aria-label="View source code on GitHub">
+            <span class="scene-card-header">
+              <span>Source code</span><strong>View on GitHub</strong>
+            </span>
+            <pre class="source-preview"><code><span class="source-line"><span class="source-line-number" aria-hidden="true">6</span><span class="source-text"><span class="source-token--keyword">def</span> <span class="source-token--function">heart_y</span><span class="source-token--operator">(</span>y<span class="source-token--operator">,</span> zoom<span class="source-token--operator">,</span> rim<span class="source-token--operator">,</span> v<span class="source-token--operator">,</span> w<span class="source-token--operator">)</span><span class="source-token--operator">:</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">7</span><span class="source-text">    low<span class="source-token--operator">,</span> high <span class="source-token--operator">=</span> rim</span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">8</span><span class="source-text">    screen <span class="source-token--operator">=</span> y <span class="source-token--operator">*</span> zoom</span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">9</span><span class="source-text">    goal <span class="source-token--operator">=</span> low <span class="source-token--operator">+</span> v <span class="source-token--operator">*</span> <span class="source-token--operator">(</span>high <span class="source-token--operator">-</span> low<span class="source-token--operator">)</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">10</span><span class="source-text">    shift <span class="source-token--operator">=</span> w <span class="source-token--operator">*</span> <span class="source-token--operator">(</span>goal <span class="source-token--operator">-</span> screen<span class="source-token--operator">)</span></span></span>
+<span class="source-line"><span class="source-line-number" aria-hidden="true">11</span><span class="source-text">    <span class="source-token--keyword">return</span> y <span class="source-token--operator">+</span> shift <span class="source-token--operator">/</span> zoom</span></span></code></pre>
+          </a>
+          <a class="scene-card scene-card--model" href="model.html" aria-label="Explore the interactive jellyfish model">
+            <span class="scene-card-header">
+              <span>Interactive model</span><strong>Explore the model</strong>
+            </span>
+            <span class="model-preview" style="--model-preview-position: center">
+              <img src="model-preview.webp" width="860" height="360" alt="The jellyfish in the final camera view beside their orbit from above">
+            </span>
+          </a>
+        </div>
+        <nav class="actions" aria-label="Scene links">
+          <a href="https://github.com/sapozhkov/ascii-lab-public/tree/main/02-jellyfish-heart#run-the-renderer">How to run</a>
+          <a href="https://www.instagram.com/reel/DgBKcSYN73Y/">Watch on Instagram</a>
+          <a href="model.html#scientific-references">Scientific references</a>
+        </nav>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

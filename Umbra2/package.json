@@ -1,0 +1,18 @@
+{
+  "name": "glyph-tide",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Glyph Tide — an interactive HTML bestiary of ASCII whales and sharks adapted from ascii-sharks, dsh-ascii-whales and ASCII Lab.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "serve": "node serve.mjs",
+    "check": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}
