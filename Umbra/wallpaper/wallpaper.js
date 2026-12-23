@@ -717,6 +717,35 @@
     const back = 0.945 + 0.035 * t + 0.028 * Math.sin(Math.PI * t);
     return s >= front && s <= back;
   }
+  function dragonWhisker(s, distance, L) {
+    const t = (distance / L - 0.055) / 0.24;
+    if (t < 0 || t > 1) return false;
+    const center = 0.02 + 0.22 * t ** 1.2;
+    const width = 0.022 * (1 - 0.75 * t) + 5e-3;
+    return Math.abs(s - center) <= width;
+  }
+  function dragonAntler(s, distance, L) {
+    const t = (distance / L - 0.035) / 0.165;
+    if (t >= 0 && t <= 1) {
+      const center = 0.05 - 0.04 * t;
+      const width = 0.02 * (1 - 0.8 * t) + 4e-3;
+      if (Math.abs(s - center) <= width) return true;
+    }
+    const u = (distance / L - 0.12) / 0.085;
+    if (u >= 0 && u <= 1) {
+      const center = 0.03 + 0.065 * u;
+      const width = 0.01 * (1 - 0.7 * u) + 3e-3;
+      if (Math.abs(s - center) <= width) return true;
+    }
+    return false;
+  }
+  function dragonTail(s, across) {
+    const t = across / 0.3;
+    if (t < 0 || t > 1) return false;
+    const front = 0.8 + 0.16 * t ** 1.6;
+    const back = 0.96 + 0.03 * t + 0.05 * Math.sin(Math.PI * t);
+    return s >= front && s <= back;
+  }
   var humpback, orca;
   var init_whales = __esm({
     "../../../../../../../Downloads/Umbra/whales/vendor/ascii-sharks/whales.ts"() {
@@ -786,7 +815,7 @@
     }
     g.stroke();
   }
-  var ALPHA_LEVELS, FISH_ALPHAS, DOT_RGB, DOT_BASE_ALPHA, WAKE, COLORFUL_ACCENTS, GLYPHS, FLAG_BODY, FLAG_EDGE, FLAG_FIN, FLAG_RIDGE, FLAG_EYE, FLAG_MARK, FLAG_WHITE, SUBSAMPLES, SHAPES, KINDS, AsciiRenderer;
+  var ALPHA_LEVELS, FISH_ALPHAS, DOT_RGB, DOT_BASE_ALPHA, WAKE, COLORFUL_ACCENTS, GLYPHS, FLAG_BODY, FLAG_EDGE, FLAG_FIN, FLAG_RIDGE, FLAG_EYE, FLAG_MARK, FLAG_WHITE, FLAG_HORN, FLAG_WHISKER, SUBSAMPLES, SHAPES, KINDS, AsciiRenderer;
   var init_renderer = __esm({
     "../../../../../../../Downloads/Umbra/whales/vendor/ascii-sharks/renderer.ts"() {
       "use strict";
@@ -807,8 +836,8 @@
       WAKE = DOT_RGB.length - 1;
       COLORFUL_ACCENTS = ["#e0892c", "#e03a32", "#b44ae0", "#33c8cc", "#3cb54a", "#3150e8", "#d9c14a"];
       GLYPHS = {
-        ascii: { skin: ":;t%SX8#@", fin: "%;tS:", ridge: "@8%", edgeHeavy: ":;", edgeLight: ".',`", mark: "#%@", eye: "o", fish: "-" },
-        hanzi: { skin: "\u6C34\u5DDD\u6C50\u6C99\u6D6A\u6D77\u6F6E\u9CB8\u6DF1", fin: "\u9CCD", ridge: "\u9CCD", edgeHeavy: "\u4E3F\u4E28", edgeLight: "\u4E36\u4E00", mark: "\u9CB8\u6D77\u6F6E", eye: "\u76EE", fish: "\u9C7C\u9CA4\u9CAD\u9CB1" }
+        ascii: { skin: ":;t%SX8#@", fin: "%;tS:", ridge: "@8%", edgeHeavy: ":;", edgeLight: ".',`", mark: "#%@", eye: "o", fish: "-", horn: "@8%", whisker: ".',`" },
+        hanzi: { skin: "\u6C34\u5DDD\u6C50\u6C99\u6D6A\u6D77\u6F6E\u9CB8\u6DF1", fin: "\u9CCD", ridge: "\u9CCD", edgeHeavy: "\u4E3F\u4E28", edgeLight: "\u4E36\u4E00", mark: "\u9CB8\u6D77\u6F6E", eye: "\u76EE", fish: "\u9C7C\u9CA4\u9CAD\u9CB1", horn: "\u4E3F\u4E28", whisker: "\u4E36\u4E00" }
       };
       FLAG_BODY = 1;
       FLAG_EDGE = 2;
@@ -817,11 +846,33 @@
       FLAG_EYE = 5;
       FLAG_MARK = 6;
       FLAG_WHITE = 7;
+      FLAG_HORN = 8;
+      FLAG_WHISKER = 9;
       SUBSAMPLES = [0.25, 0.3, 0.75, 0.3, 0.25, 0.72, 0.75, 0.72];
       SHAPES = {
         // DSH adaptation: rounded whale head, broad back, long flippers and paired tail flukes.
         whale: humpback,
         orca,
+        // Chinese dragon fish: broad horned head, long serpentine body, barbels,
+        // branching antlers, a spiny mane and a broad fan tail. Jade-gold.
+        dragon: {
+          halfWidth: (s) => {
+            if (s < 0.08) return 0.07 * Math.pow(Math.sin(s / 0.08 * Math.PI / 2), 0.5);
+            if (s < 0.18) return 0.07 + 0.015 * smoothstep(0.08, 0.18, s);
+            if (s < 0.86) return 0.026 + 0.059 * Math.pow(1 - (s - 0.18) / 0.68, 1.15);
+            const k = (s - 0.86) / 0.14;
+            return 0.026 * (1 - k) + 0.012 * Math.sin(k * Math.PI);
+          },
+          pectoral: [0.18, 0.3, 0.56, 0.36],
+          falcate: true,
+          pelvic: [0.55, 0.61, 0.72, 0.16],
+          caudal: 0,
+          dorsal: [0.12, 0.82],
+          secondDorsal: [0, 0],
+          eye: [0.028, 0.06],
+          gills: [0, 0],
+          tint: [1.18, 1.06, 0.62]
+        },
         classic: {
           halfWidth: classicHalfWidth,
           pectoral: [0.15, 0.43, 0.55, 0.26],
@@ -1023,15 +1074,6 @@
         spine = new Float32Array(SHARK_NODES * 2);
         arc = new Float32Array(SHARK_NODES);
         arcTotal = 1;
-        // Spine segments precomputed for sampling, so the hot loop takes no square roots.
-        segAx = new Float32Array(SHARK_NODES - 1);
-        segAy = new Float32Array(SHARK_NODES - 1);
-        segSx = new Float32Array(SHARK_NODES - 1);
-        segSy = new Float32Array(SHARK_NODES - 1);
-        segLen = new Float32Array(SHARK_NODES - 1);
-        segInv2 = new Float32Array(SHARK_NODES - 1);
-        segNx = new Float32Array(SHARK_NODES - 1);
-        segNy = new Float32Array(SHARK_NODES - 1);
         /** Cells near an animal this frame (body discs and fins), stamped per shark. */
         candStamp = new Uint32Array(0);
         candFrame = 0;
@@ -1278,28 +1320,32 @@
           }
         }
         sampleShark(px, py, L) {
-          const { arc, segAx, segAy, segSx, segSy, segLen, segInv2, segNx, segNy } = this;
+          const { spine, arc } = this;
           const N = SHARK_NODES;
           let best = Infinity;
           let bestS = 0;
           let bestSign = 1;
           let bestNx = 0;
           let bestNy = 0;
+          let bestLen = 1;
           for (let k = 0; k < N - 1; k++) {
-            const ax = segAx[k];
-            const ay = segAy[k];
-            const sx = segSx[k];
-            const sy = segSy[k];
-            const u2 = clamp(((px - ax) * sx + (py - ay) * sy) * segInv2[k], 0, 1);
+            const ax = spine[k * 2];
+            const ay = spine[k * 2 + 1];
+            const sx = spine[(k + 1) * 2] - ax;
+            const sy = spine[(k + 1) * 2 + 1] - ay;
+            const len2 = sx * sx + sy * sy || 1;
+            const u2 = clamp(((px - ax) * sx + (py - ay) * sy) / len2, 0, 1);
             const qx = ax + sx * u2;
             const qy = ay + sy * u2;
             const d2 = (px - qx) * (px - qx) + (py - qy) * (py - qy);
             if (d2 < best) {
               best = d2;
-              bestS = (arc[k] + u2 * segLen[k]) / this.arcTotal;
+              const len = Math.sqrt(len2);
+              bestS = (arc[k] + u2 * len) / this.arcTotal;
               bestSign = sx * (py - ay) - sy * (px - ax) >= 0 ? 1 : -1;
-              bestNx = segNx[k];
-              bestNy = segNy[k];
+              bestLen = len;
+              bestNx = -sy;
+              bestNy = sx;
             }
           }
           const a = Math.sqrt(best);
@@ -1310,8 +1356,8 @@
           this.hitDist = a;
           this.hitS = s;
           this.hitV = a * bestSign;
-          bestNx *= bestSign;
-          bestNy *= bestSign;
+          bestNx *= bestSign / bestLen;
+          bestNy *= bestSign / bestLen;
           const head = this.shape.head;
           if (head && u < L * (head.sweep + head.depth + head.notch)) {
             const span = L * head.span;
@@ -1329,12 +1375,14 @@
             const facing = (bestNx * -0.6 + bestNy * -0.8) * across;
             let shade = 0.58 - across * across * 0.42 + facing * 0.26;
             let flag = FLAG_BODY;
-            if (s > shape.dorsal[0] && s < shape.dorsal[1] && across < 0.3) {
+            const dragon = shape === SHAPES.dragon;
+            const crest = dragon ? 0.16 + 0.22 * Math.abs(Math.sin(s * Math.PI * 9)) : 0.3;
+            if (s > shape.dorsal[0] && s < shape.dorsal[1] && across < crest) {
               flag = FLAG_RIDGE;
               shade = 1;
             } else if (s > shape.secondDorsal[0] && s < shape.secondDorsal[1] && across < 0.4) {
               shade = Math.max(shade, 0.82);
-            } else if (shape.eye && s > shape.eye[0] && s < shape.eye[1] && across > 0.6) {
+            } else if (shape.eye && s > shape.eye[0] && s < shape.eye[1] && across > (dragon ? 0.52 : 0.6)) {
               flag = FLAG_EYE;
               shade = 0;
             } else if (shape === orca && orcaPatch(s, across)) {
@@ -1352,6 +1400,18 @@
             this.hitShade = shade;
             return true;
           }
+          if (shape === SHAPES.dragon) {
+            if (dragonWhisker(s, a, L)) {
+              this.hitFlag = FLAG_WHISKER;
+              this.hitShade = 0.82;
+              return true;
+            }
+            if (dragonAntler(s, a, L)) {
+              this.hitFlag = FLAG_HORN;
+              this.hitShade = 0.92;
+              return true;
+            }
+          }
           const tip = bestSign > 0 ? this.finTipRight : this.finTipLeft;
           const [p0, p1, p2] = shape.pectoral;
           if ((shape === humpback ? humpbackFlipper(s, a, tip) : shape === orca ? orcaFlipper(s, a, tip) : inTriangle(u, a, L * p0, 0, L * p1, 0, L * p2, tip)) && // Falcate (sickle) fins get a concave trailing edge.
@@ -1361,8 +1421,8 @@
             return true;
           }
           const [v0, v1, v2, vr] = shape.pelvic;
-          if (vr > 0 && inTriangle(u, a, L * v0, 0, L * v1, 0, L * v2, L * vr) || // Forked caudal fin.
-          (shape === humpback || shape === orca ? whaleFlukes(s, a / L) : shape.caudal > 0 && inTriangle(u, a, L * 0.86, 0, L * 0.95, 0, L, L * shape.caudal))) {
+          if (vr > 0 && inTriangle(u, a, L * v0, 0, L * v1, 0, L * v2, L * vr) || // Forked caudal fin, or the dragon's broad fan tail.
+          (shape === humpback || shape === orca ? whaleFlukes(s, a / L) : shape === SHAPES.dragon ? dragonTail(s, a / L) : shape.caudal > 0 && inTriangle(u, a, L * 0.86, 0, L * 0.95, 0, L, L * shape.caudal))) {
             this.hitFlag = FLAG_FIN;
             this.hitShade = 0.36;
             return true;
@@ -1376,6 +1436,16 @@
             const wobble = 0.35 * Math.sin(v / L * 25 + s * 5);
             const bar = Math.sin(s * Math.PI * 2 * 9 + wobble);
             return bar > 0.65 - 0.5 * smoothstep(0.2, 0.42, s) + 0.4 * smoothstep(0.8, 0.9, s);
+          }
+          if (this.shape === SHAPES.dragon) {
+            if (s < 0.16 || s > 0.84 || across > 0.9) return false;
+            const gs = s / 0.05;
+            const row = Math.floor(gs);
+            const gv = v / (L * 0.05) + (row % 2 ? 0.5 : 0);
+            const fs = gs - row - 0.5;
+            const fv = gv - Math.floor(gv) - 0.5;
+            const r2 = fs * fs + fv * fv;
+            return r2 > 0.1 && r2 < 0.22;
           }
           if (this.shape === SHAPES.zebra) {
             if (s < 0.07) return false;
@@ -1433,22 +1503,6 @@
               arc[k] = arc[k - 1] + Math.hypot(spine[k * 2] - spine[(k - 1) * 2], spine[k * 2 + 1] - spine[(k - 1) * 2 + 1]);
             }
             this.arcTotal = arc[N - 1] || 1;
-            for (let k = 0; k < N - 1; k++) {
-              const ax = spine[k * 2];
-              const ay = spine[k * 2 + 1];
-              const sx = spine[(k + 1) * 2] - ax;
-              const sy = spine[(k + 1) * 2 + 1] - ay;
-              const len2 = sx * sx + sy * sy || 1;
-              const len = Math.sqrt(len2);
-              this.segAx[k] = ax;
-              this.segAy[k] = ay;
-              this.segSx[k] = sx;
-              this.segSy[k] = sy;
-              this.segLen[k] = len;
-              this.segInv2[k] = 1 / len2;
-              this.segNx[k] = -sy / len;
-              this.segNy[k] = sx / len;
-            }
             const bank = clamp(sh.turn * 0.45, -0.35, 0.35);
             const flex = 1 + 0.06 * Math.sin(sh.phase * 0.5);
             const reachFin = this.shape.pectoral[3];
@@ -1519,6 +1573,34 @@
                   }
                 }
               }
+              if (this.shape === SHAPES.dragon) {
+                for (const sgn of [-1, 1]) {
+                  for (let i = 0; i <= 10; i++) {
+                    const t2 = i / 10;
+                    const sc = 0.02 + 0.22 * t2 ** 1.2;
+                    const along = (0.055 + 0.24 * t2) * L;
+                    const width = (0.022 * (1 - 0.75 * t2) + 5e-3) * L;
+                    this.bodyPoint(sc, sgn * along);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + halfDiag + 0.24 * L / 10 * 0.4 + 1, stamp);
+                  }
+                  for (let i = 0; i <= 10; i++) {
+                    const t2 = i / 10;
+                    const sc = 0.05 - 0.04 * t2;
+                    const along = (0.035 + 0.165 * t2) * L;
+                    const width = (0.02 * (1 - 0.8 * t2) + 4e-3) * L;
+                    this.bodyPoint(sc, sgn * along);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + halfDiag + 0.165 * L / 10 * 0.4 + 1, stamp);
+                  }
+                  for (let i = 0; i <= 5; i++) {
+                    const u = i / 5;
+                    const sc = 0.03 + 0.065 * u;
+                    const along = (0.12 + 0.085 * u) * L;
+                    const width = (0.01 * (1 - 0.7 * u) + 3e-3) * L;
+                    this.bodyPoint(sc, sgn * along);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + halfDiag + 0.085 * L / 5 * 0.4 + 1, stamp);
+                  }
+                }
+              }
               if (this.shape === humpback || this.shape === orca) {
                 for (const sgn of [-1, 1]) {
                   for (let i = 0; i <= 8; i++) {
@@ -1529,6 +1611,18 @@
                     const width = (back - front) / 2 * L;
                     this.bodyPoint(sc, sgn * 0.22 * L * t2);
                     this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + 0.22 * L / 8 * 0.4 + halfDiag + 1, stamp);
+                  }
+                }
+              } else if (this.shape === SHAPES.dragon) {
+                for (const sgn of [-1, 1]) {
+                  for (let i = 0; i <= 9; i++) {
+                    const t2 = 0.05 + i / 9 * 0.9;
+                    const front = 0.8 + 0.16 * t2 ** 1.6;
+                    const back = 0.96 + 0.03 * t2 + 0.05 * Math.sin(Math.PI * t2);
+                    const sc = Math.min(1, (front + back) / 2);
+                    const width = (Math.min(1, back) - front) / 2 * L;
+                    this.bodyPoint(sc, sgn * 0.3 * L * t2);
+                    this.stampCandidate(this.tmpPt.x, this.tmpPt.y, width + 0.3 * L / 9 * 0.4 + halfDiag + 1, stamp);
                   }
                 }
               } else if (this.shape.caudal > 0) {
@@ -1667,6 +1761,12 @@
                 const tick = Math.floor(t * 2.4 + key % 997 / 97);
                 const roll = hash3(key, tick, 7);
                 color = roll < 0.07 ? accents[key % accents.length] : styles[clamp(Math.round((70 + shade * 80) * dim), 0, 255)];
+              } else if (flag === FLAG_HORN) {
+                color = "#f0c56a";
+              } else if (flag === FLAG_WHISKER) {
+                color = "#f6e4b4";
+              } else if (flag === FLAG_RIDGE && SHAPES[KINDS[sharkKind[i]]] === SHAPES.dragon) {
+                color = "#e9bb63";
               } else {
                 let lvl;
                 if (flag === FLAG_RIDGE) lvl = 226;
@@ -1715,7 +1815,16 @@
             }
             let level;
             let glyph;
-            if (flag === FLAG_RIDGE) {
+            if (flag === FLAG_HORN) {
+              level = 90;
+              glyph = glyphs.horn[(key >>> 8) % glyphs.horn.length];
+            } else if (flag === FLAG_WHISKER) {
+              level = 70;
+              glyph = glyphs.whisker[(key >>> 8) % glyphs.whisker.length];
+            } else if (flag === FLAG_RIDGE && this.shape === SHAPES.dragon) {
+              level = 90;
+              glyph = glyphs.ridge[(key >>> 8) % glyphs.ridge.length];
+            } else if (flag === FLAG_RIDGE) {
               level = 226;
               glyph = glyphs.ridge[(key >>> 8) % glyphs.ridge.length];
             } else if (flag === FLAG_EYE) {
@@ -1737,7 +1846,10 @@
             ctx.fillStyle = flag === FLAG_WHITE ? "#f5f5f0" : flag === FLAG_EYE && this.eyeColor ? this.eyeColor : this.bodyColor(level);
             ctx.fillRect(x + 1, y + 1, cw - 1, ch - 1);
             let color;
-            if (flag === FLAG_WHITE) color = "#181818";
+            if (flag === FLAG_HORN) color = "#f0c56a";
+            else if (flag === FLAG_WHISKER) color = "#f6e4b4";
+            else if (flag === FLAG_RIDGE && this.shape === SHAPES.dragon) color = "#f0c56a";
+            else if (flag === FLAG_WHITE) color = "#181818";
             else if (flag === FLAG_EYE && this.eyeColor) color = this.eyeColor === "#000000" ? "#ffffff" : "#181818";
             else if (flag === FLAG_EYE) color = shade > 0.55 ? "#181818" : "#eeeeee";
             else if (flag === FLAG_MARK) color = `rgb(${Math.round(70 * tr)},${Math.round(70 * tg)},${Math.round(70 * tb)})`;
@@ -1988,7 +2100,15 @@
     }
     return out;
   }
-  var FISH_GLYPHS, THEMES, NONE, BODY, DORSAL, PECTORAL, TAIL, LAYER_WAKE, LAYER_FISH, LAYER_SHARK, SUBSAMPLES2, LIGHT_X, LIGHT_Y, at, Painter;
+  function inTriangle2(px, py, ax, ay, bx, by, cx, cy) {
+    const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+    const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+    const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+    const neg = d1 < 0 || d2 < 0 || d3 < 0;
+    const pos = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(neg && pos);
+  }
+  var FISH_GLYPHS, THEMES, NONE, BODY, DORSAL, PECTORAL, TAIL, HORN, WHISKER, DRAGON, LAYER_WAKE, LAYER_FISH, LAYER_SHARK, SUBSAMPLES2, LIGHT_X, LIGHT_Y, at, Painter;
   var init_painter = __esm({
     "../../../../../../../Downloads/Umbra/whales/vendor/ascii-kanji-sharks/painter.js"() {
       "use strict";
@@ -1996,6 +2116,7 @@
       init_glyphs();
       init_world();
       init_whales();
+      init_renderer();
       init_util();
       FISH_GLYPHS = ["\u9C2F", "\u9C0A", "\u9BF5", "\u9BD6", "\u9C2F"];
       THEMES = {
@@ -2029,6 +2150,9 @@
       DORSAL = 4;
       PECTORAL = 5;
       TAIL = 7;
+      HORN = 8;
+      WHISKER = 9;
+      DRAGON = SHAPES.dragon;
       LAYER_WAKE = 1;
       LAYER_FISH = 2;
       LAYER_SHARK = 3;
@@ -2198,22 +2322,34 @@
           }
           const d = Math.sqrt(best);
           const s = bestS;
-          const w = this.shape.halfWidth(s) * L;
+          const shape = this.shape;
+          const w = shape.halfWidth(s) * L;
           this.hitS = s;
           this.hitD = d;
-          if (d <= w && s <= 0.945) {
+          const dragon = shape === DRAGON;
+          if (d <= w && (dragon || s <= 0.945)) {
             const across = d / (w || 1);
-            if (s > this.shape.dorsal[0] && s < this.shape.dorsal[1] && across < 0.3) return DORSAL;
+            const crest = dragon ? 0.16 + 0.22 * Math.abs(Math.sin(s * Math.PI * 9)) : 0.3;
+            if (s > shape.dorsal[0] && s < shape.dorsal[1] && across < crest) return DORSAL;
             return BODY;
           }
+          if (dragon) {
+            if (dragonWhisker(s, d, L)) return WHISKER;
+            if (dragonAntler(s, d, L)) return HORN;
+          }
           const reach = this.hitSide > 0 ? this.finRight : this.finLeft;
-          if (this.shape === orca ? orcaFlipper(s, d, reach) : humpbackFlipper(s, d, reach)) return PECTORAL;
-          if (whaleFlukes(s, d / L)) return TAIL;
+          const [p0, p1, p2] = shape.pectoral;
+          if (dragon) {
+            if (inTriangle2(s * L, d, L * p0, 0, L * p1, 0, L * p2, reach) && !(shape.falcate && inTriangle2(s * L, d, L * p1, 0, L * (p1 + (p2 - p1) * 0.33), reach * 0.55, L * p2, reach))) return PECTORAL;
+            const [v0, v1, v2, vr] = shape.pelvic;
+            if (vr > 0 && inTriangle2(s * L, d, L * v0, 0, L * v1, 0, L * v2, L * vr)) return PECTORAL;
+          } else if (shape === orca ? orcaFlipper(s, d, reach) : humpbackFlipper(s, d, reach)) return PECTORAL;
+          if (dragon ? dragonTail(s, d / L) : whaleFlukes(s, d / L)) return TAIL;
           return NONE;
         }
         /** The render spine: the sim spine plus a travelling wave that grows toward the tail. */
         buildSpine(sh) {
-          this.shape = sh.kind === "orca" ? orca : humpback;
+          this.shape = sh.kind === "dragon" ? DRAGON : sh.kind === "orca" ? orca : humpback;
           const { spine, arc } = this;
           const n = sh.nodes;
           const L = sh.length;
@@ -2244,7 +2380,7 @@
         /** One eye per side, each exactly one cell, set on the head after the body is drawn. */
         placeEyes(sh) {
           const { spine, arc } = this;
-          const s = 0.1;
+          const s = this.shape.eye ? (this.shape.eye[0] + this.shape.eye[1]) / 2 : 0.1;
           const target = s * this.arcTotal;
           let k = 0;
           while (k < SHARK_NODES - 2 && arc[k + 1] < target) k++;
@@ -2320,6 +2456,12 @@
                 glyph = PART.fin;
                 const finReach = side > 0 ? this.finRight : this.finLeft;
                 tone = 0.42 + 0.25 * (1 - clamp2(d / finReach, 0, 1));
+              } else if (part === HORN) {
+                glyph = STROKE.up;
+                tone = 1;
+              } else if (part === WHISKER) {
+                glyph = STROKE.flat;
+                tone = 0.8;
               } else {
                 glyph = PART.tail;
                 tone = 0.55;
@@ -2633,6 +2775,7 @@
       var SPECIES2 = [
         { kind: "whale", name: "Humpback", group: "whale", size: 1.05, zh: "\u5EA7\u5934\u9CB8" },
         { kind: "orca", name: "Orca", group: "whale", size: 0.92, zh: "\u864E\u9CB8" },
+        { kind: "dragon", name: "Dragon", group: "shark", size: 0.95, zh: "\u9F99\u9C7C" },
         { kind: "greathammer", name: "Great hammerhead", group: "shark", size: 0.88, zh: "\u65E0\u6C9F\u53CC\u9AFB\u9CA8" },
         { kind: "tiger", name: "Tiger", group: "shark", size: 0.84, zh: "\u9F2C\u9CA8" },
         { kind: "hammerhead", name: "Hammerhead", group: "shark", size: 0.8, zh: "\u53CC\u9AFB\u9CA8" },
@@ -2646,9 +2789,9 @@
       var ALL_KINDS = SPECIES2.map((s) => s.kind);
       var PRESETS = {
         all: ALL_KINDS,
-        both: ["whale", "orca", "greathammer", "tiger", "hammerhead", "thresher", "nurse", "mako"],
+        both: ["whale", "orca", "dragon", "greathammer", "tiger", "hammerhead", "thresher", "nurse", "mako"],
         whales: ["whale", "orca"],
-        sharks: ["greathammer", "tiger", "hammerhead", "thresher", "classic", "nurse", "mako", "zebra"]
+        sharks: ["dragon", "greathammer", "tiger", "hammerhead", "thresher", "classic", "nurse", "mako", "zebra"]
       };
       var PRESET_LABELS = { all: "All animals", both: "All together", whales: "Whales", sharks: "Sharks" };
       var PRESET_ORDER = ALL_PAGE ? ["all", "whales", "sharks"] : ["both", "whales", "sharks"];
@@ -2684,6 +2827,7 @@
       var prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
       function defaults() {
         return {
+          version: 2,
           theme: prefersLight ? "light" : "dark",
           glyphMode: "ascii",
           color: "#4d6bfe",
@@ -2717,7 +2861,15 @@
           if (typeof raw.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color)) base.color = raw.color.toLowerCase();
           if (typeof raw.shimmer === "boolean") base.shimmer = raw.shimmer;
           if (Array.isArray(raw.species)) {
-            const kinds = orderSpecies(raw.species.filter((k) => typeof k === "string" && SPECIES_BY_KIND.has(k)));
+            let kinds = orderSpecies(raw.species.filter((k) => typeof k === "string" && SPECIES_BY_KIND.has(k)));
+            if (raw.version !== 2 && kinds.length && !kinds.includes("dragon")) {
+              const oldBoth = ["whale", "orca", "greathammer", "tiger", "hammerhead", "thresher", "nurse", "mako"];
+              const oldSharks = ["greathammer", "tiger", "hammerhead", "thresher", "classic", "nurse", "mako", "zebra"];
+              const oldAll = [...oldBoth, "classic", "zebra"];
+              const same = (old) => old.length === kinds.length && old.every((k) => kinds.includes(k));
+              if (same(oldBoth)) kinds = orderSpecies(PRESETS.both);
+              else if (same(oldSharks) || same(oldAll)) kinds = orderSpecies([...kinds, "dragon"]);
+            }
             if (kinds.length) base.species = kinds;
           }
           for (const def of SLIDER_DEFS) {
@@ -2726,6 +2878,7 @@
           }
         } catch {
         }
+        if (ALL_PAGE) base.species = [...ALL_KINDS];
         return base;
       }
       function save() {
