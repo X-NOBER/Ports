@@ -8,15 +8,15 @@ let registration;
 export function needsIsolation() {
   return !globalThis.crossOriginIsolated;
 }
-export function ensureIsolation() {
+export function ensureIsolation(module = import.meta.url, page = globalThis.location) {
   if (!needsIsolation()) return Promise.resolve(false);
-  const container = globalThis.navigator?.serviceWorker, location = globalThis.location;
-  if (!container || !globalThis.isSecureContext || !location) return Promise.resolve(false);
-  if (location.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return Promise.resolve(false);
+  const container = globalThis.navigator?.serviceWorker;
+  if (!container || !globalThis.isSecureContext || !page) return Promise.resolve(false);
+  if (page.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(page.hostname)) return Promise.resolve(false);
   return registration ??= (async () => {
     try {
-      const script = new URL('coi-sw.js', import.meta.url), scope = new URL('./', import.meta.url).pathname;
-      if (script.origin !== location.origin) return false; // the worker only answers its own origin's pages
+      const script = new URL('coi-sw.js', module), scope = new URL('./', module).pathname;
+      if (script.origin !== page.origin) return false; // the worker only answers its own origin's pages
       await container.register(script.href, { scope });
       await container.ready;
       if (!container.controller) await new Promise(resolve => {
@@ -28,7 +28,7 @@ export function ensureIsolation() {
       try { last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0; } catch { /* not kept: one extra reload at most */ }
       if (Date.now() - last < RELOAD_MS) return false; // just reloaded and still not isolated: let the page say so
       try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch { /* not kept */ }
-      location.reload();
+      page.reload();
       return true;
     } catch { return false; }
   })();
