@@ -3,9 +3,9 @@
 A live ASCII ocean on a canvas: humpback whales and orcas cross the same water as
 a golden Chinese dragon fish (龙鱼), hammerheads, tigers, makos, threshers, nurse
 sharks, reef sharks and zebra sharks, every body drawn cell by cell. The dragon
-has a long serpentine body, branching antlers, barbels, a spiny mane and a broad fan
-tail. A school of small fish bolts from the animals and from the pointer, and wakes
-spread out and fade.
+has a long, flexible serpentine body, branching antlers, rippling barbels, a spiny
+mane and a broad fan tail whose lobes flow as it swims. A school of small fish
+bolts from the animals and from the pointer, and wakes spread out and fade.
 
 Open `index.html` — it is one self-contained page: the simulation, the renderer and
 the two fonts are inlined, so it needs no server and no network.
